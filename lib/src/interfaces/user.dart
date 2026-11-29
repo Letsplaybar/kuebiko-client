@@ -1,18 +1,36 @@
 import '../interfaces/book.dart';
 
 abstract interface class User {
-  final int id;
-  String _name;
-  String _email;
-  List<String> _role;
+  static const String roleAdmin = 'Admin';
+  static const String roleUser = 'User';
 
-  User(this.id, this._name, this._email, this._role);
+  int get id;
+  String get email;
+  String get name;
 
-  Future<void> update(String passwords);
+  /// `Admin` and/or `User`
+  List<String> get roles;
 
+  /// Only known for the current user.
+  String? get anilistName;
+
+  bool get isAdmin;
+
+  /// Saves the changed fields of the own account; needs the current password.
+  /// Roles cannot be changed this way (see [adminUpdate]).
+  Future<void> update(String password);
+
+  /// Admin: saves the changed fields (including roles) of this user.
+  Future<void> adminUpdate();
+
+  /// Deletes the own account; needs the current password.
   Future<void> delete(String password);
 
-  void tokenDelete(int tokenId);
+  /// Admin: deletes this user.
+  Future<void> adminDelete();
+
+  /// Removes an API key (device) of the current user, see `/v1/devices`.
+  Future<void> tokenDelete(int tokenId);
 
   Future<List<Book>> unreadBooks();
 
@@ -20,13 +38,11 @@ abstract interface class User {
 
   Future<List<Book>> finishedBooks();
 
-  Future<void> adminUpdate();
-
-  String get email => _email;
-  String get name => _name;
-  List<String> get roles => _role;
   void set roles(List<String> roles);
   void set name(String name);
   void set email(String email);
   void set newPassword(String newPassword);
+
+  /// Changes the AniList account (saved with [update] or [adminUpdate]).
+  void setAnilist({String? name, String? token});
 }

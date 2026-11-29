@@ -1,7 +1,7 @@
 import 'series.dart';
 
 abstract interface class SeriesCache {
-  Future<Series> getById(String id);
+  Future<Series> getById(int id);
 
   List<Series> getAll();
 

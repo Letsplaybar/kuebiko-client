@@ -1,155 +1,211 @@
-import 'dart:convert';
-
-import 'package:kuebiko_client/src/exception/no_parameter_exception.dart';
-import 'package:kuebiko_client/src/exception/no_smtp_password_exception.dart';
-import 'package:kuebiko_client/src/kuebiko_http_client.dart';
 import 'package:dio/dio.dart';
-import 'package:kuebiko_client/src/models/mysql_config.dart';
-import 'package:kuebiko_client/src/models/smtp_config.dart';
-import 'package:kuebiko_client/src/models/task.dart';
 
-import '../interfaces/user.dart';
+import '../exception/no_parameter_exception.dart';
+import '../json.dart';
+import '../kuebiko_http_client.dart';
+import 'book_meta.dart';
+import 'review.dart';
+import 'server_settings.dart';
+import 'smtp_config.dart';
+import 'task.dart';
+
+/// Links to the manual (German / English) and the API documentation (Swagger UI) of a server.
+class DocumentationLinks {
+  final Uri de;
+  final Uri en;
+  final Uri api;
+
+  DocumentationLinks({required this.de, required this.en, required this.api});
+
+  factory DocumentationLinks.fromJson(Map json) => DocumentationLinks(
+      de: Uri.parse(json['de'].toString()),
+      en: Uri.parse(json['en'].toString()),
+      api: Uri.parse(json['api'].toString())
+  );
+}
+
+/// `GET /v1/status`
+class ServerStatus {
+  /// `Setup`, `Running` or `Maintenance`
+  final String state;
+
+  /// Whether the first setup (`POST /v1/setup`) is done.
+  final bool? setup;
+  final String? version;
+  final DocumentationLinks? docs;
+
+  ServerStatus({required this.state, this.setup, this.version, this.docs});
+
+  factory ServerStatus.fromJson(Map json) => ServerStatus(
+      state: json['state'].toString(),
+      setup: json['setup'] is bool ? json['setup'] : null,
+      version: json['version']?.toString(),
+      docs: json['docs'] is Map ? DocumentationLinks.fromJson(json['docs']) : null
+  );
+}
 
 class Settings {
   final KuebikoHttpClient _httpClient;
 
   Settings(this._httpClient);
 
-  // Returns the State of the Server as a String
-  static Future<String> status(KuebikoHttpClient httpClient) async {
+  /// Returns the state of the server (`Setup`, `Running` or `Maintenance`).
+  static Future<String> status(KuebikoHttpClient httpClient) async =>
+      (await serverStatus(httpClient)).state;
+
+  static Future<ServerStatus> serverStatus(KuebikoHttpClient httpClient) async {
     Uri uri = httpClient.config.generateApiUri('/status');
     Response res = await httpClient.get(uri);
-    Map json = res.data is Map ? res.data : jsonDecode(res.data.toString());
-    return json['state'];
+    return ServerStatus.fromJson(jsonBody(res));
   }
 
-  // Returns the Url to the Docs document
-  static Future<Uri> docs(KuebikoHttpClient httpClient) async {
-    // TODO test method
+  /// Returns the links to the manual and the API documentation.
+  static Future<DocumentationLinks> docs(KuebikoHttpClient httpClient) async {
+    ServerStatus status = await serverStatus(httpClient);
+    if (status.docs != null) {
+      return status.docs!;
+    }
     Uri uri = httpClient.config.generateApiUri('/docs');
     Response res = await httpClient.get(uri);
-    Map json = res.data is Map ? res.data : jsonDecode(res.data.toString());
-    return Uri.parse(json['doc']);
+    return DocumentationLinks.fromJson(jsonBody(res)['manual']);
   }
 
-  /**
-   * Returns the server settings
-   */
-  Future<Map<String,dynamic>> get() async {
+  /// Returns the OpenAPI definition of the server.
+  static Future<Map<String, dynamic>> apiSpecification(KuebikoHttpClient httpClient) async {
+    Uri uri = httpClient.config.generateApiUri('/docs');
+    Response res = await httpClient.get(uri);
+    return (jsonBody(res)['doc'] as Map).cast<String, dynamic>();
+  }
+
+  /// Admin: returns the server settings (secrets masked).
+  Future<ServerSettings> get() async {
     Uri uri = _httpClient.config.generateApiUri('/settings');
     Response res = await _httpClient.get(uri);
-    Map json = res.data is Map ? res.data : jsonDecode(res.data.toString());
-    Map<String, dynamic> settingsRaw = json['settings'];
-    SmtpConfig smtpConfig = SmtpConfig(
-        host: Uri.parse(settingsRaw['smtp']['host']),
-        port: settingsRaw['smtp']['port'],
-        username: settingsRaw['smtp']['username'],
-        encryption: settingsRaw['smtp']['encryption']
-    );
-    settingsRaw['smtp'] = smtpConfig;
-    return settingsRaw;
+    return ServerSettings.fromJson(jsonBody(res)['settings'] ?? {});
   }
 
-  // update the settings
-  Future<void> update({SmtpConfig? smtpConfig, int? scanInterval, String? anilistToken}) async {
-    if(smtpConfig == null && scanInterval == null && anilistToken == null){
+  /// Admin: changes the given settings only and returns the new settings.
+  Future<ServerSettings> update({
+    Uri? url,
+    SmtpConfig? smtpConfig,
+    int? scanInterval,
+    String? anilistToken,
+    String? googleBooksKey,
+    List<MetadataProvider>? providerOrder,
+    double? matchThreshold,
+    bool? metadataReview,
+    bool? keepOriginal,
+    int? conversionTtl
+  }) async {
+    Map<String, dynamic> settings = ServerSettings(
+        url: url,
+        smtp: smtpConfig,
+        scanInterval: scanInterval,
+        anilistToken: anilistToken,
+        googleBooksKey: googleBooksKey,
+        providerOrder: providerOrder,
+        matchThreshold: matchThreshold,
+        metadataReview: metadataReview,
+        keepOriginal: keepOriginal,
+        conversionTtl: conversionTtl
+    ).toJson();
+    if (settings.isEmpty) {
       throw NoParameterException();
-    }
-    Map<String, dynamic> settings = {};
-    if(smtpConfig != null){
-      if(smtpConfig.password == null){
-        throw NoSmtpPasswordException();
-      }
-      settings['smtp'] = {
-        'host': smtpConfig.host.host,
-        'port': smtpConfig.port,
-        'username': smtpConfig.username,
-        'password': smtpConfig.password,
-        'encryption': smtpConfig.encryption
-      };
-    }
-
-    if(scanInterval != null){
-      settings['scan_interval'] = scanInterval;
-    }
-
-    if(anilistToken != null){
-      settings['anilist_token'] = anilistToken;
     }
 
     Uri uri = _httpClient.config.generateApiUri('/settings');
-
-    await _httpClient.post(uri, data: settings);
+    Response res = await _httpClient.post(uri, data: settings);
+    return ServerSettings.fromJson(jsonBody(res)['settings'] ?? {});
   }
 
-  // executes the setup command
-  static Future<void> setup({
+  /// First setup with the token printed by `php artisan init` (sent as X-API-Key):
+  /// creates the first admin and stores the settings. Returns the id of the admin.
+  static Future<int> setup({
     required KuebikoHttpClient httpClient,
-    required SmtpConfig smtpConfig,
-    required MysqlConfig mysqlConfig,
-    required int scanInterval,
+    required String setupToken,
     required Uri url,
-    required String anilistToken,
-    required User adminUser,
+    required String adminName,
+    required String adminEmail,
     required String adminPassword,
     String? adminAnilistName,
-    String? adminAnilistToken
+    String? adminAnilistToken,
+    ServerSettings? settings
   }) async {
     Uri uri = httpClient.config.generateApiUri('/setup');
 
-    if(smtpConfig.password == null || smtpConfig.password!.isEmpty){
-      throw NoSmtpPasswordException();
-    }
-
-    Map adminMap = {
-      'email': adminUser.email,
-      'name': adminUser.name,
-      'password': adminPassword
+    Map<String, dynamic> anilist = withoutNulls({'name': adminAnilistName, 'token': adminAnilistToken});
+    Map<String, dynamic> admin = {
+      'email': adminEmail,
+      'name': adminName,
+      'password': adminPassword,
+      if (anilist.isNotEmpty) 'anilist': anilist
     };
-
-    if (adminAnilistName != null && adminAnilistToken != null) {
-      adminMap['anilist'] = {
-        'name': adminAnilistName,
-        'token': adminAnilistToken
-      };
-    }
 
     Response res = await httpClient.post(
         uri,
+        headers: {'X-API-Key': setupToken},
         data: {
-          'scan_interval': scanInterval.toString(),
-          'smtp': jsonEncode({
-            'host': smtpConfig.host.toString(),
-            'port': smtpConfig.port.toString(),
-            'username': smtpConfig.username,
-            'password': smtpConfig.password,
-            'encryption': smtpConfig.encryption
-          }),
+          ...?settings?.toJson(),
           'url': url.toString(),
-          'mysql': jsonEncode({
-            'host': mysqlConfig.host.toString(),
-            'port': mysqlConfig.port.toString(),
-            'username': mysqlConfig.username,
-            'password': mysqlConfig.password,
-            'database': mysqlConfig.database
-          }),
-          'admin': jsonEncode(adminMap),
-          'anilist_token': anilistToken
+          'admin': admin
         }
     );
-    print(res.data);
+    return toInt(jsonBody(res)['user'])!;
   }
 
-  Future<List<Task>> tasks() async {
-    Uri uri = _httpClient.config.generateApiUri('/tasks');
+  /// Processing jobs; admins see all jobs, users their own.
+  Future<List<Task>> tasks({TaskState state = TaskState.active, JobType? type, int? limit}) async {
+    Uri uri = _httpClient.config.generateApiUri(
+        '/tasks',
+        queryParameters: {
+          'state': state.name,
+          'type': type?.value,
+          'limit': limit
+        }
+    );
     Response res = await _httpClient.get(uri);
-    Map json = res.data is Map ? res.data : jsonDecode(res.data.toString());
-    List tasksRaw = json['tasks'];
-    return tasksRaw.map((e) => Task(
-        id: e['id'],
-        description: e['description']
-    )).toList();
+    List tasksRaw = jsonBody(res)['tasks'] ?? [];
+    return tasksRaw.map((e) => Task.fromJson(e)).toList();
   }
 
+  /// A single job, e.g. the import job of an upload.
+  Future<Task> task(String id) async {
+    Response res = await _httpClient.get(_httpClient.config.generateApiUri('/tasks/' + id));
+    return Task.fromJson(jsonBody(res)['task']);
+  }
 
+  /// Runs a failed job again (owner or admin).
+  Future<Task> retryTask(String id) async {
+    Response res = await _httpClient.post(_httpClient.config.generateApiUri('/tasks/' + id + '/retry'));
+    return Task.fromJson(jsonBody(res)['task']);
+  }
+
+  /// Admin: jobs waiting for a decision, oldest first.
+  Future<List<Review>> reviews({JobType? type}) async {
+    Uri uri = _httpClient.config.generateApiUri('/review', queryParameters: {'type': type?.value});
+    Response res = await _httpClient.get(uri);
+    List reviewsRaw = jsonBody(res)['reviews'] ?? [];
+    return reviewsRaw.map((e) => Review.fromJson(e)).toList();
+  }
+
+  /// Admin: decides a review. [ReviewAction.retry] puts the job back into the queue with the
+  /// decision and corrected metadata ([meta]); [ReviewAction.reject] fails it and deletes the upload.
+  Future<Task> decideReview(
+      String id,
+      ReviewAction action,
+      {PdfMode? pdfMode, int? candidate, String? comment, BookMeta? meta}
+  ) async {
+    Uri uri = _httpClient.config.generateApiUri('/review/' + id);
+    Response res = await _httpClient.post(
+        uri,
+        data: withoutNulls({
+          'action': action.name,
+          'pdf_mode': pdfMode?.name,
+          'candidate': candidate,
+          'comment': comment,
+          ...?meta?.toMap()
+        })
+    );
+    return Task.fromJson(jsonBody(res)['task']);
+  }
 }

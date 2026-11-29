@@ -2,25 +2,31 @@ import 'package:kuebiko_client/src/models/upload.dart';
 
 import '../interfaces/book.dart';
 import '../models/book_meta.dart';
+import '../models/task.dart';
 import 'series.dart';
 
 abstract interface class Library {
-  final int id;
-  String name;
-  String path;
+  int get id;
+  String get name;
+  set name(String name);
+  String get path;
+  set path(String path);
 
-  Library(this.id, this.name, this.path);
+  /// Admin: scans the library folder for new or changed files.
+  Future<Task> scan();
 
-  void scan();
+  /// Admin: saves [name] and [path].
+  Future<void> update();
 
-  void update();
-
-  void renewMetadata();
+  /// Admin: fetches the metadata of all books of this library again.
+  Future<Task> renewMetadata();
 
   Future<void> delete();
+
   Future<List<Series>> series();
 
-  KuebikoUpload upload(String filename, BookMeta meta, Stream<List<int>> fileContent, int fileLength);
+  /// Uploads a book into this library. [meta] are optional hints for the metadata lookup.
+  KuebikoUpload upload(String filename, Stream<List<int>> fileContent, int fileLength, {BookMeta? meta, AutoMerge autoMerge = AutoMerge.ignore});
 
   Future<List<Book>> books(BookSorting sorting, SortingDirection direction);
 }

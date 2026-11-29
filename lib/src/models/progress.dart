@@ -1,6 +1,10 @@
 class Progress {
   final int currentPage;
-  final int maxPage;
 
-  Progress({required this.currentPage, required this.maxPage});
+  /// Unknown for some books (e.g. before the import finished).
+  final int? maxPage;
+
+  Progress({required this.currentPage, this.maxPage});
+
+  bool get isFinished => maxPage != null && currentPage >= maxPage!;
 }

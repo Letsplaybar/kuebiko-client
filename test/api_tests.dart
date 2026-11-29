@@ -1,17 +1,15 @@
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:image/image.dart';
 import 'package:kuebiko_client/kuebiko_client.dart';
-import 'package:kuebiko_client/src/models/upload.dart';
-import 'package:shelf_router/shelf_router.dart';
 import 'package:test/test.dart';
 import 'package:version/version.dart';
 
 import 'server.dart';
-KuebikoClient? client;
-void main() async {
-  HttpServer? server;
+
+void main() {
+  late HttpServer server;
+  late KuebikoClient client;
 
   KuebikoConfig config = KuebikoConfig(
       deviceName: 'testDevice',
@@ -23,172 +21,254 @@ void main() async {
       appVersion: Version(0, 1, 0),
       appName: 'TestApp'
   );
+
   setUp(() async {
-    Router router = registerRoutes();
-    server = await setupServer(router);
+    requests.clear();
+    bodies.clear();
+    server = await setupServer(registerRoutes());
+    client = await KuebikoClient.login(config, 'test@example.com', 'test');
   });
+
   tearDown(() async {
-    await server!.close();
-    server = null;
-    client = null;
+    await server.close(force: true);
   });
-  test('books', () async {
-    client = await KuebikoClient.login(
-        config,
-        'test',
-        'test'
+
+  test('config', () {
+    Uri uri = config.generateApiUri('/books', queryParameters: {'sort': 'name', 'empty': null});
+    expect(uri.path, '/v1/books');
+    expect(uri.queryParameters, {'sort': 'name', 'version': '0.1'});
+
+    Uri prefixed = KuebikoConfig(
+        appName: 'a', appVersion: Version(1, 0, 0), deviceName: 'd',
+        baseUrl: Uri.parse('https://example.org/kuebiko/')
+    ).generateApiUri('/status');
+    expect(prefixed.toString(), 'https://example.org/kuebiko/v1/status?version=0.1');
+  });
+
+  test('login', () async {
+    expect(client.getConfig().apiKey, apiKey);
+    expect(requests.any((r) => r.url.path == 'v1/api-key'), true);
+    expect(
+        () => KuebikoClient.login(config, 'test@example.com', 'wrong'),
+        throwsA(isA<InvalidKeyException>())
     );
-    List<Book> books = await client!.getBooks(BookSorting.name, SortingDirection.asc);
+  });
+
+  test('books', () async {
+    List<Book> books = await client.getBooks(BookSorting.name, SortingDirection.asc);
     expect(books.length, 1);
+    expect(requests.last.url.queryParameters['sort'], 'name');
 
     Book book = books.first;
-    book.renewMetadata();
+    expect(book.id, 1);
+    expect(book.path, 'lib/Frankenstein 01.epub');
+
     Progress progress = await book.getProgress();
     expect(progress.maxPage, 150);
-    expect(progress.currentPage, 1);
+    expect(progress.currentPage, 12);
+    await book.setProgress(Progress(currentPage: 13));
+    expect(requests.last.url.queryParameters['reading_page'], '13');
 
-    await book.setProgress(progress);
     Map metadata = await book.metadata();
-    expect(metadata['name'], 'string');
-    expect(metadata['author'], 'string');
-    expect(metadata['description'], 'string');
-    expect(metadata['series'].runtimeType, Series);
-    expect(metadata['number_of_volume'], 1);
-    expect(metadata['publisher'], 'string');
-    expect(metadata['language'], 'string');
-    expect(metadata['genre'], 'string');
-    expect(metadata['tag'], 'string');
-    expect(metadata['age_rating'], 'string');
-    expect(metadata['release_date'], '2022-01-23');
-    expect(metadata['type'], 'Light Novel');
-    expect(metadata['locked'].runtimeType, List);
-    expect(metadata['locked'][0], 'name');
+    expect(metadata['name'], 'Frankenstein');
+    expect(metadata['series'], isA<Series>());
+    expect((metadata['series'] as Series).id, 1);
+    expect(metadata['number_of_volume'], 1.5);
+    expect(metadata['type'], BookType.lightNovel);
+    expect(metadata['locked'], ['name']);
 
-    String convertId = await book.convert(Formats.epub);
-    expect(convertId, '3fa85f64-5717-4562-b3fc-2c963f66afa6');
+    await book.update(name: 'Frankenstein 2', numberOfVolume: 2.5, releaseDate: DateTime(1818, 1, 1), locked: ['name']);
+    expect(bodies.last, {
+      'library': 1, 'book': 1, 'name': 'Frankenstein 2', 'number_of_volume': 2.5,
+      'release_date': '1818-01-01', 'locked': ['name']
+    });
+    expect(book.name, 'Frankenstein 2');
+    expect(book.path, 'lib/Frankenstein 2.epub');
 
-    String convertStatus = await book.convertStatus(convertId);
-    expect(convertStatus, 'waiting');
-    book.delete();
-    book.renewMetadata();
-    Uint8List image = await book.cover();
-    expect(image.runtimeType, Image);
-    List<Library> libraries = await client!.getLibraries();
-    File file = File(Directory.current.path + Platform.pathSeparator + 'test' + Platform.pathSeparator + 'assets' + Platform.pathSeparator + 'pg84.epub');
-    KuebikoUpload upload = await libraries.first.upload('pg84.epub', BookMeta(
-        name: 'pg84',
-        volNumber: 1,
-        releaseDate: DateTime.now(),
-        author: 'test',
-        language: 'en',
-        maxPage: 255
-    ),file.openRead(), file.lengthSync());
-    book = await upload.book;
-    expect(book.runtimeType, Book);
+    Conversion conversion = await book.convert(Formats.pdf);
+    expect(conversion.convertId, convertId);
+    expect(conversion.status, JobStatus.waiting);
+    expect(requests.last.url.queryParameters['format'], 'pdf');
+
+    Conversion status = await book.convertStatus(convertId);
+    expect(status.isReady, true);
+    expect(status.expiresAt, DateTime.utc(2026, 1, 8, 10));
+
+    KuebikoDownload download = await book.download();
+    expect(download.filename, 'Frankenstein.epub');
+    expect((await download.stream.expand((e) => e).toList()).length, File('test/assets/pg84.epub').lengthSync());
+    expect(() => book.download(Formats.pdf), throwsA(isA<ConflictException>()));
+
+    Uint8List image = await book.cover(maxWidth: 200);
+    expect(image, File('test/assets/pg84.cover.medium.jpg').readAsBytesSync());
+    expect(requests.last.url.queryParameters['max-width'], '200');
+
+    Task job = await book.renewMetadata();
+    expect(job.id, jobId);
+    expect(job.type, JobType.metadataRefresh);
+
+    await book.delete();
+    expect(requests.last.url.queryParameters, {'library': '1', 'book': '1', 'version': '0.1'});
   });
 
-  test('setup', () async {
-    KuebikoConfig config = KuebikoConfig(
-        deviceName: 'testDevice',
-        baseUrl: Uri(
-            scheme: 'http',
-            host: InternetAddress.loopbackIPv4.host,
-            port: 4040
-        ),
-        appVersion: Version(0, 1, 0),
-        appName: 'TestApp',
-        apiKey: '3fa85f64-5717-4562-b3fc-2c963f66afa6'
+  test('upload', () async {
+    Library library = (await client.getLibraries()).first;
+    File file = File('test/assets/pg84.epub');
+    KuebikoUpload upload = library.upload(
+        'pg84.epub',
+        file.openRead(),
+        file.lengthSync(),
+        meta: BookMeta(name: 'Frankenstein', number: 1.5, type: BookType.lightNovel),
+        autoMerge: AutoMerge.newer
     );
-    await setup(
-        config: config,
-        smtpConfig: SmtpConfig(
-            host: Uri.parse('localhost'),
-            port: 25,
-            username: 'testuser',
-            password: 'testpass',
-            encryption: 'TLS'
-        ),
-        mysqlConfig: MysqlConfig(
-            host: 'localhost',
-            port: 3306,
-            username: 'test',
-            password: 'test',
-            database: 'testDB'
-        ),
-        scanInterval: 900,
-        url: Uri.parse('http://localhost:4040'),
-        anilistToken: '435435423532',
-        adminUsername: 'admin',
-        adminEmail: 'admin@example.com',
-        adminPassword: 'test123'
-    );
+    List<double> progress = [];
+    upload.stream.listen(progress.add);
+    Task task = await upload.task;
+    expect(task.id, jobId);
+    expect(task.type, JobType.import);
+    expect(task.filename, 'pg84.epub');
+    expect(progress.last, 100);
+    String body = bodies.last;
+    expect(body, contains('name="autoMerge"\r\n\r\nnewer'));
+    expect(body, contains('name="number"\r\n\r\n1.5'));
+    expect(body, contains('name="type"\r\n\r\nLight Novel'));
+
+    Task finished = await client.getSettings().task(task.id);
+    expect(finished.status, JobStatus.completed);
+    expect(finished.book, 1);
   });
 
   test('settings', () async {
-    client = await KuebikoClient.login(
-        config,
-        'test',
-        'test'
+    Settings settings = client.getSettings();
+    List<Task> tasks = await settings.tasks(state: TaskState.all, type: JobType.import, limit: 10);
+    expect(tasks.single.status, JobStatus.waiting);
+    expect(requests.last.url.queryParameters, {'state': 'all', 'type': 'import', 'limit': '10', 'version': '0.1'});
+    expect(() => settings.retryTask(jobId), throwsA(isA<ConflictException>()));
+
+    List<Review> reviews = await settings.reviews();
+    expect(reviews.single.reason, 'metadata');
+    expect(reviews.single.candidates.length, 1);
+    Task decided = await settings.decideReview(jobId, ReviewAction.retry, candidate: 0, meta: BookMeta(name: 'Frankenstein'));
+    expect(decided.status, JobStatus.waiting);
+    expect(bodies.last, {'action': 'retry', 'candidate': 0, 'name': 'Frankenstein'});
+
+    expect(await client.status(), 'Running');
+    DocumentationLinks docs = await client.docs();
+    expect(docs.api.toString(), 'http://localhost/docs/api');
+
+    ServerSettings current = await settings.get();
+    expect(current.smtp!.encryption, SmtpEncryption.starttls);
+    expect(current.smtp!.hasPassword, true);
+    expect(current.providerOrder, MetadataProvider.values);
+    expect(current.conversionTtl, 604800);
+
+    ServerSettings updated = await settings.update(scanInterval: 600, smtpConfig: SmtpConfig(host: 'mail.example.org', port: 25));
+    expect(bodies.last['scan_interval'], 600);
+    expect(bodies.last['smtp']['password'], SmtpConfig.mask);
+    expect(updated.scanInterval, 600);
+    expect(() => settings.update(), throwsA(isA<NoParameterException>()));
+  });
+
+  test('setup', () async {
+    int admin = await setup(
+        config: config,
+        setupToken: setupToken,
+        url: Uri.parse('https://kuebiko.example.org'),
+        adminUsername: 'admin',
+        adminEmail: 'admin@example.com',
+        adminPassword: 'Test123!',
+        settings: ServerSettings(scanInterval: 900)
     );
-    while(!client!.getInitialized()){
-      await Future.delayed(Duration(milliseconds: 50));
-    }
-    Settings settings = client!.getSettings();
-    List<Task> tasks = await settings.tasks();
-    String status = await client!.status();
-    await settings.get();
+    expect(admin, 1);
+    expect(requests.last.headers['x-api-key'], setupToken);
+    expect(bodies.last, {
+      'scan_interval': 900,
+      'url': 'https://kuebiko.example.org',
+      'admin': {'email': 'admin@example.com', 'name': 'admin', 'password': 'Test123!'}
+    });
   });
 
   test('library', () async {
-    client = await KuebikoClient.login(
-        config,
-        'test',
-        'test'
-    );
-    List<Library> libraries = await client!.getLibraries();
+    List<Library> libraries = await client.getLibraries();
     Library library = libraries.first;
-    library.renewMetadata();
-    library.delete();
-    library.scan();
-    library.update();
+    expect(library.id, 1);
+
+    Task scan = await library.scan();
+    expect(scan.type, JobType.scan);
+    Task metadata = await library.renewMetadata();
+    expect(metadata.status, JobStatus.running);
+
+    library.name = 'Novels';
+    await library.update();
+    expect(bodies.last, {'library': 1, 'name': 'Novels', 'path': 'lib'});
+
     List<Series> series = await library.series();
-    List<Book> books = await library.books(BookSorting.name, SortingDirection.asc);
-    client!.scanAll();
-    client!.renewMetadataAll();
-    await client!.createFolder('/test');
-    await client!.getFolderContent('/test');
-    await client!.createLibrary('test123', '/mnt');
+    expect(series.single.genre, ['Horror']);
+    List<Book> books = await library.books(BookSorting.number, SortingDirection.desc);
+    expect(books.single.id, 1);
+
+    await client.scanAll();
+    await client.renewMetadataAll();
+    await client.createFolder('manga/new');
+    expect(requests.last.url.queryParameters['path'], 'manga/new');
+    expect(await client.getFolderContent(), ['lib', 'manga']);
+
+    Library created = await client.createLibrary('Manga', 'manga');
+    expect(created.id, 2);
+    await library.delete();
   });
 
   test('series', () async {
-    client = await KuebikoClient.login(
-        config,
-        'test',
-        'test'
-    );
-    List<Series> series = await client!.getAllSeries();
-    Series seriesSingle = series.single;
-    await seriesSingle.books(BookSorting.name, SortingDirection.asc);
+    List<Series> series = await client.getAllSeries();
+    Series single = series.single;
+    expect(single.id, 1);
+    expect(single.ageRating, '12');
+    expect(single.type, BookType.lightNovel);
+    expect(single.locked, ['name', 'number_of_volume']);
+
+    single.unlockNumberOfVolumes();
+    single.publisher = 'Lackington';
+    await single.update();
+    expect(bodies.last['locked'], ['name', 'publisher']);
+    expect(bodies.last.containsKey('description'), false);
+
+    expect((await single.books(BookSorting.name, SortingDirection.asc)).single.id, 1);
+
+    Series created = await client.createSeries(name: 'Dracula', type: BookType.lightNovel);
+    expect(created.id, 2);
+    expect(bodies.last, {'name': 'Dracula', 'type': 'Light Novel', 'locked': []});
+    await created.delete();
   });
 
   test('user', () async {
-    client = await KuebikoClient.login(
-        config,
-        'test',
-        'test'
-    );
-    while(!client!.getInitialized()) {
-      await Future.delayed(Duration(milliseconds: 50));
-    }
-    User currentUser = await client!.currentUser();
-    currentUser.update('test');
-    currentUser.delete('test');
-    currentUser.tokenDelete(1);
-    await currentUser.finishedBooks();
-    await currentUser.readingBooks();
-    await currentUser.unreadBooks();
+    User currentUser = await client.currentUser();
+    expect(currentUser.id, 1);
+    expect(currentUser.isAdmin, true);
+    expect(currentUser.anilistName, 'ani');
 
-    await client!.getUsers();
-    await client!.createUser('test@example.com', 'exampleUsername', 'test1234', ['admin'], 'anilistName', 'anilistToken');
+    currentUser.name = 'tester';
+    currentUser.roles = [User.roleUser];
+    await currentUser.update('test');
+    expect(bodies.last, {'name': 'tester', 'password': 'test'});
+    await currentUser.adminUpdate();
+    expect(bodies.last, {'role': ['User']});
+
+    await currentUser.tokenDelete(1);
+    expect(requests.last.url.queryParameters['token'], '1');
+    await currentUser.delete('test');
+    await currentUser.adminDelete();
+
+    expect((await currentUser.unreadBooks()).single.id, 1);
+    expect(await currentUser.readingBooks(), isEmpty);
+    expect(await currentUser.finishedBooks(), isEmpty);
+
+    expect((await client.getUsers()).single.roles, ['Admin']);
+    User created = await client.createUser('new@example.com', 'new', 'Test123!', [User.roleUser]);
+    expect(created.id, 2);
+    expect(bodies.last, {'email': 'new@example.com', 'name': 'new', 'password': 'Test123!', 'role': ['User']});
+
+    await KuebikoClient.forgetPassword(config, 'test@example.com');
+    await client.delete();
+    expect(requests.last.url.queryParameters['token'], '7');
   });
 }

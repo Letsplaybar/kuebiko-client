@@ -1,3 +1,4 @@
+import 'package:kuebiko_client/src/exception/file_not_found_exception.dart';
 import 'package:kuebiko_client/src/interfaces/library_cache.dart';
 import 'package:kuebiko_client/src/kuebiko_http_client.dart';
 import 'package:kuebiko_client/src/models/library.dart';
@@ -14,26 +15,32 @@ class KuebikoLibraryCache implements LibraryCache {
 
   KuebikoLibraryCache(this._cacheController, this._httpClient);
 
-  Future<Library> getById(String id) async {
-    try {
-      return _elements.firstWhere((element) => element.id == id);
-    } catch (e){
-      await update();
-      return _elements.firstWhere((element) => element.id == id);
+  Library? _find(int id) {
+    for (Library element in _elements) {
+      if (element.id == id) {
+        return element;
+      }
     }
+    return null;
   }
 
-  List<Library> getAll() => _elements;
+  /// Throws a FileNotFoundException if the server does not know the library.
+  Future<Library> getById(int id) async {
+    Library? library = _find(id);
+    if (library == null) {
+      await update();
+      library = _find(id);
+    }
+    if (library == null) {
+      throw FileNotFoundException();
+    }
+    return library;
+  }
+
+  List<Library> getAll() => List.unmodifiable(_elements);
 
   Future<void> update() async {
-    List<Library> libraries = await KuebikoLibrary.getAll(_cacheController, this._httpClient);
-    libraries.forEach((Library library) {
-      try {
-        _elements.firstWhere((Library element) => element.id == library.id);
-      }catch(exception){
-        this._elements.add(library);
-      }
-    });
+    _elements = await KuebikoLibrary.getAll(_cacheController, this._httpClient);
     init = false;
   }
 }

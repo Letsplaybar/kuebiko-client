@@ -1,5 +1,4 @@
 import '../../kuebiko_client.dart';
-import 'series.dart';
 
 abstract interface class Client {
   // Returns the Kuebiko Config
@@ -13,30 +12,32 @@ abstract interface class Client {
   Future<Library> createLibrary(String name, String path);
 
   Future<void> createFolder(String path);
-  Future<List<String>> getFolderContent(String path);
+  Future<List<String>> getFolderContent([String? path]);
 
-  void scanAll();
+  Future<Task> scanAll();
 
-  void renewMetadataAll();
+  Future<Task> renewMetadataAll();
 
   Future<Series> createSeries({
     required String name,
-    required String author,
-    required String description,
-    required int numberOfVolumes,
-    required String publisher,
-    required String language,
-    required String genre,
-    required int ageRating,
-    required String type,
-    required List<String> locked
+    String? author,
+    String? description,
+    int? numberOfVolumes,
+    String? publisher,
+    String? language,
+    List<String>? genre,
+    String? ageRating,
+    BookType? type,
+    List<String> locked
   });
 
   Future<List<Series>> getAllSeries();
 
   Future<String> status();
 
-  Future<Uri> docs();
+  Future<ServerStatus> serverStatus();
+
+  Future<DocumentationLinks> docs();
 
   Settings getSettings();
 
@@ -44,6 +45,7 @@ abstract interface class Client {
 
   Future<List<User>> getUsers();
 
+  /// Removes the API key of this device (logout).
   Future<void> delete();
 
   Future<User> createUser(
@@ -51,7 +53,7 @@ abstract interface class Client {
       String name,
       String password,
       List<String> role,
-      String anilistName,
-      String anilistToken
+      [String? anilistName,
+      String? anilistToken]
   );
 }

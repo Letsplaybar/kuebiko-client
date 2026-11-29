@@ -10,13 +10,15 @@ import '../interfaces/client.dart';
 import '../interfaces/library.dart';
 import '../interfaces/series.dart';
 import '../interfaces/user.dart';
+import '../json.dart';
 import '../kuebiko_config.dart';
 import '../kuebiko_http_client.dart';
 import 'book.dart';
 import 'library.dart';
-import 'user.dart';
-import 'settings.dart';
 import 'series.dart';
+import 'settings.dart';
+import 'task.dart';
+import 'user.dart';
 
 class KuebikoClient implements Client {
 
@@ -24,6 +26,7 @@ class KuebikoClient implements Client {
   late final KuebikoHttpClient _client;
   late final CacheController _cacheController;
   late final Settings _settings;
+  late final Future<void> _initialization;
 
   bool _initialized = false;
 
@@ -36,65 +39,58 @@ class KuebikoClient implements Client {
     _settings = Settings(_client);
     _cacheController = KuebikoCacheController(_client);
 
-    _initialize();
+    _initialization = _initialize();
+    // errors are reported to the first caller that waits for the initialization
+    _initialization.catchError((_) {});
   }
 
-  _initialize() async {
-    if(this._config.apiKey != null){
+  Future<void> _initialize() async {
+    if (this._config.apiKey != null) {
       await _cacheController.libraryCache.update();
       await _cacheController.seriesCache.update();
       this._initialized = true;
     }
   }
 
-  // Creates an API token with the login credentials and returns a Client object
-  static Future<KuebikoClient> login(KuebikoConfig config, String username, String password) async
+  /// Creates an API key with the login credentials (e-mail and password) and returns a client using it.
+  static Future<KuebikoClient> login(KuebikoConfig config, String email, String password) async
   {
-    KuebikoClient tmpClient;
-    try {
-      tmpClient = KuebikoClient(config);
-      if(await tmpClient.status() != 'Running'){
-        throw ServerMaintenanceModeException();
-      }
-    } catch(e){
-      rethrow;
+    KuebikoHttpClient tmpClient = KuebikoHttpClient(config);
+    if (await Settings.status(tmpClient) != 'Running') {
+      throw ServerMaintenanceModeException();
     }
 
     Uri loginUri = config.generateApiUri('/api-key');
-    String encodedCredentials = base64.encode((username+':'+password).codeUnits);
-    Response res = await tmpClient._client.get(
+    String encodedCredentials = base64.encode(utf8.encode(email + ':' + password));
+    Response res = await tmpClient.get(
         loginUri,
         headers: {
           'Authorization': 'Basic ' + encodedCredentials
         }
     );
-    Map resJson = res.data is Map ? res.data : jsonDecode(res.data.toString());
-    config = KuebikoConfig(
-        appName: config.appName,
-        appVersion: config.appVersion,
-        baseUrl: config.baseUrl,
-        deviceName: config.deviceName,
-        apiKey: resJson['token']
-    );
-    return KuebikoClient(config);
+    tmpClient.close();
+    return KuebikoClient(config.copyWith(apiKey: jsonBody(res)['token']));
+  }
+
+  /// Requests a password reset mail.
+  static Future<void> forgetPassword(KuebikoConfig config, String email) async {
+    KuebikoHttpClient tmpClient = KuebikoHttpClient(config);
+    try {
+      await KuebikoUser.forgetPassword(email, tmpClient);
+    } finally {
+      tmpClient.close();
+    }
   }
 
   // Returns the Kuebiko Config
   KuebikoConfig getConfig() => this._config;
   bool getInitialized() => this._initialized;
 
+  Future<void> _checkInitialized() => _initialization;
+
   Future<List<Book>> getBooks(BookSorting sorting, SortingDirection sortingDirection) async {
     await _checkInitialized();
-
-    List<Book> books = await KuebikoBook.getBooks(sorting, sortingDirection, _cacheController, _client);
-    return books;
-  }
-
-  _checkInitialized() async {
-    final Duration waitDuration = Duration(milliseconds: 200);
-    while(!this._initialized){
-      await Future.delayed(waitDuration);
-    }
+    return KuebikoBook.getBooks(sorting, sortingDirection, _cacheController, _client);
   }
 
   Future<List<Library>> getLibraries() async {
@@ -105,23 +101,23 @@ class KuebikoClient implements Client {
   Future<Library> createLibrary(String name, String path) => KuebikoLibrary.create(name, path, _cacheController, _client);
 
   Future<void> createFolder(String path) => KuebikoLibrary.createFolder(path, _client);
-  Future<List<String>> getFolderContent(String path) => KuebikoLibrary.getFolderContent(path, _client);
+  Future<List<String>> getFolderContent([String? path]) => KuebikoLibrary.getFolderContent(path, _client);
 
-  void scanAll() => KuebikoLibrary.scanAll(_client);
+  Future<Task> scanAll() => KuebikoLibrary.scanAll(_client);
 
-  void renewMetadataAll() => KuebikoLibrary.renewMetadataAll(_client);
+  Future<Task> renewMetadataAll() => KuebikoLibrary.renewMetadataAll(_client);
 
   Future<Series> createSeries({
     required String name,
-    required String author,
-    required String description,
-    required int numberOfVolumes,
-    required String publisher,
-    required String language,
-    required String genre,
-    required int ageRating,
-    required String type,
-    required List<String> locked
+    String? author,
+    String? description,
+    int? numberOfVolumes,
+    String? publisher,
+    String? language,
+    List<String>? genre,
+    String? ageRating,
+    BookType? type,
+    List<String> locked = const []
   }) => KuebikoSeries.create(
     name: name,
     author: author,
@@ -144,7 +140,9 @@ class KuebikoClient implements Client {
 
   Future<String> status() => Settings.status(_client);
 
-  Future<Uri> docs() => Settings.docs(_client);
+  Future<ServerStatus> serverStatus() => Settings.serverStatus(_client);
+
+  Future<DocumentationLinks> docs() => Settings.docs(_client);
 
   Settings getSettings() => _settings;
 
@@ -157,8 +155,8 @@ class KuebikoClient implements Client {
       String name,
       String password,
       List<String> role,
-      String anilistName,
-      String anilistToken
+      [String? anilistName,
+      String? anilistToken]
       ) => KuebikoUser.create(
       email,
       name,
@@ -173,13 +171,17 @@ class KuebikoClient implements Client {
   @override
   Future<void> delete() async {
     Response res = await _client.get(_config.generateApiUri('/devices'));
-    Map data = res.data is Map ? res.data : jsonDecode(res.data.toString());
-    Map device = data['devices'].firstWhere((device) => _config.deviceName == device['client']);
+    List devices = jsonBody(res)['devices'] ?? [];
+    // the server stores the User-Agent of the device that created the key
+    Map device = devices.lastWhere(
+        (device) => device['client'] == _config.userAgent,
+        orElse: () => devices.firstWhere((device) => device['client'] == _config.deviceName)
+    );
     await _client.delete(
         _config.generateApiUri(
             '/token/delete',
             queryParameters: {
-              'token': device['id'].toString()
+              'token': device['id']
             }
         )
     );

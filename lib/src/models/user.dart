@@ -1,12 +1,11 @@
-import 'dart:convert';
-
-import 'package:kuebiko_client/src/interfaces/user.dart';
-import 'package:kuebiko_client/src/kuebiko_http_client.dart';
 import 'package:dio/dio.dart';
-import 'package:kuebiko_client/src/models/book.dart';
 
 import '../interfaces/book.dart';
 import '../interfaces/cache_controller.dart';
+import '../interfaces/user.dart';
+import '../json.dart';
+import '../kuebiko_http_client.dart';
+import 'book.dart';
 
 class KuebikoUser implements User {
   final int id;
@@ -14,40 +13,36 @@ class KuebikoUser implements User {
   String _email;
   String? _newPassword;
   List<String> _role;
-  List<String> _changed = [];
+  String? _anilistName;
+  String? _anilistToken;
+  final Set<String> _changed = {};
   final KuebikoHttpClient _httpClient;
   final CacheController _cacheController;
 
-  KuebikoUser(this.id, this._name, this._email, this._role, this._httpClient, this._cacheController);
+  KuebikoUser(this.id, this._name, this._email, this._role, this._httpClient, this._cacheController, {String? anilistName})
+      : _anilistName = anilistName;
+
+  factory KuebikoUser.fromJson(Map json, KuebikoHttpClient httpClient, CacheController cacheController) => KuebikoUser(
+      toInt(json['id'])!,
+      json['name'].toString(),
+      json['email'].toString(),
+      stringList(json['role']) ?? [],
+      httpClient,
+      cacheController,
+      anilistName: json['anilist'] is Map ? json['anilist']['name'] : null
+  );
 
   static Future<List<User>> getAll(KuebikoHttpClient httpClient, CacheController cacheController) async {
     Uri uri = httpClient.config.generateApiUri('/users');
     Response res = await httpClient.get(uri);
-    Map json = res.data is Map ? res.data : jsonDecode(res.data.toString());
-    List usersRaw = json['users'];
-    return usersRaw.map((user) => KuebikoUser(
-        user['id'],
-        user['name'],
-        user['email'],
-        user['role'].cast<String>(),
-        httpClient,
-        cacheController
-    )).toList();
+    List usersRaw = jsonBody(res)['users'] ?? [];
+    return usersRaw.map<User>((user) => KuebikoUser.fromJson(user, httpClient, cacheController)).toList();
   }
 
   static Future<User> currentUser(KuebikoHttpClient httpClient, CacheController cacheController) async {
     Uri uri = httpClient.config.generateApiUri('/user');
     Response res = await httpClient.get(uri);
-    Map json = res.data is Map ? res.data : jsonDecode(res.data.toString());
-    Map userRaw = json['user'];
-    return KuebikoUser(
-        userRaw['id'],
-        userRaw['name'],
-        userRaw['email'],
-        userRaw['role'].cast<String>(),
-        httpClient,
-        cacheController
-    );
+    return KuebikoUser.fromJson(jsonBody(res)['user'], httpClient, cacheController);
   }
 
   static Future<User> create(
@@ -55,176 +50,154 @@ class KuebikoUser implements User {
       String name,
       String password,
       List<String> role,
-      String anilistName,
-      String anilistToken,
+      String? anilistName,
+      String? anilistToken,
       KuebikoHttpClient httpClient,
       CacheController cacheController
       ) async {
     Uri uri = httpClient.config.generateApiUri('/user/create');
+    Map<String, dynamic> anilist = withoutNulls({'name': anilistName, 'token': anilistToken});
     Response res = await httpClient.post(
         uri,
-        data: {
+        data: withoutNulls({
           'email': email,
           'name': name,
           'password': password,
-          'role': jsonEncode(role),
-          'anilist': jsonEncode({
-            'name': anilistName,
-            'token': anilistToken
-          })
-        }
+          'role': role,
+          'anilist': anilist.isEmpty ? null : anilist
+        })
     );
-    Map json = res.data is Map ? res.data : jsonDecode(res.data.toString());
-    return KuebikoUser(json['user'], name, email, role, httpClient, cacheController);
+    return KuebikoUser(toInt(jsonBody(res)['user'])!, name, email, role, httpClient, cacheController, anilistName: anilistName);
+  }
+
+  /// Requests a password reset mail.
+  static Future<void> forgetPassword(String email, KuebikoHttpClient httpClient) async {
+    Uri uri = httpClient.config.generateApiUri('/password-forget', queryParameters: {'email': email});
+    await httpClient.get(uri);
   }
 
   Future<void> update(String password) async {
-    Map<String, dynamic> data = _getChangedFields();
-
+    Map<String, dynamic> data = _getChangedFields(withRoles: false);
     data['password'] = password;
 
     await _httpClient.put(
         _httpClient.config.generateApiUri('/user/edit'),
         data: data
     );
+    _changed.removeWhere((field) => field != 'role');
+    _newPassword = null;
+    _anilistToken = null;
   }
 
-  Map<String, dynamic> _getChangedFields() {
+  Map<String, dynamic> _getChangedFields({required bool withRoles}) {
     Map<String, dynamic> data = {};
 
-    _changed.forEach((String changedElement) {
-      switch(changedElement){
+    for (String changedElement in _changed) {
+      switch (changedElement) {
         case 'name':
           data['name'] = _name;
         case 'email':
           data['email'] = _email;
         case 'role':
-          data['role'] = _role;
+          if (withRoles) {
+            data['role'] = _role;
+          }
         case 'newPassword':
           data['newPassword'] = _newPassword;
+        case 'anilist':
+          data['anilist'] = withoutNulls({'name': _anilistName, 'token': _anilistToken});
       }
-    });
+    }
 
     return data;
   }
 
   Future<void> adminUpdate() async {
-    Map<String, dynamic> data = _getChangedFields();
+    Map<String, dynamic> data = _getChangedFields(withRoles: true);
 
     await _httpClient.put(
         _httpClient.config.generateApiUri('/user/$id/edit'),
         data: data
     );
+    _changed.clear();
+    _newPassword = null;
+    _anilistToken = null;
   }
 
   Future<void> delete(String password) async {
-    Uri uri = _httpClient.config.generateApiUri('/user/delete');
-    await _httpClient.delete(
-        uri,
-        data: {
+    Uri uri = _httpClient.config.generateApiUri(
+        '/user/delete',
+        queryParameters: {
           'password': password
         }
     );
+    await _httpClient.delete(uri);
   }
 
-  void tokenDelete(int tokenId) {
+  Future<void> adminDelete() async {
+    await _httpClient.delete(_httpClient.config.generateApiUri('/user/$id/delete'));
+  }
+
+  Future<void> tokenDelete(int tokenId) async {
     Uri uri = _httpClient.config.generateApiUri(
         '/token/delete',
         queryParameters: {
-          'tokenid': tokenId.toString()
+          'token': tokenId
         }
     );
-    _httpClient.delete(uri);
+    await _httpClient.delete(uri);
   }
 
-  Future<List<Book>> unreadBooks() async {
-    Uri uri = _httpClient.config.generateApiUri('/unread');
-    Response res = await _httpClient.get(uri);
-    Map json = res.data is Map ? res.data : jsonDecode(res.data.toString());
-    List<Book> books = [];
-
-    for (Map book in json['books']) {
-      books.add(
-          KuebikoBook(
-              book['id'],
-              await this._cacheController.libraryCache.getById(book['library']),
-              book['name'],
-              _cacheController,
-              _httpClient
-          )
-      );
-    }
-    return books;
+  Future<List<Book>> _books(String endpoint) async {
+    Response res = await _httpClient.get(_httpClient.config.generateApiUri(endpoint));
+    return KuebikoBook.fromList(jsonBody(res)['books'], _cacheController, _httpClient);
   }
 
-  Future<List<Book>> readingBooks() async {
-    Uri uri = _httpClient.config.generateApiUri('/reading');
-    Response res = await _httpClient.get(uri);
-    Map json = res.data is Map ? res.data : jsonDecode(res.data.toString());
-    List<Book> books = [];
+  Future<List<Book>> unreadBooks() => _books('/unread');
 
-    for (Map book in json['books']) {
-      books.add(
-          KuebikoBook(
-              book['id'],
-              await this._cacheController.libraryCache.getById(book['library']),
-              book['name'],
-              _cacheController,
-              _httpClient
-          )
-      );
-    }
-    return books;
-  }
+  Future<List<Book>> readingBooks() => _books('/reading');
 
-  Future<List<Book>> finishedBooks() async {
-    Uri uri = _httpClient.config.generateApiUri('/finished');
-    Response res = await _httpClient.get(uri);
-    Map json = res.data is Map ? res.data : jsonDecode(res.data.toString());
-    List<Book> books = [];
-
-    for (Map book in json['books']) {
-      books.add(
-          KuebikoBook(
-              book['id'],
-              await this._cacheController.libraryCache.getById(book['library']),
-              book['name'],
-              _cacheController,
-              _httpClient
-          )
-      );
-    }
-    return books;
-  }
+  Future<List<Book>> finishedBooks() => _books('/finished');
 
   @override
   String get email => _email;
   @override
   String get name => _name;
   @override
-  List<String> get roles => _role;
+  List<String> get roles => List.unmodifiable(_role);
+  @override
+  String? get anilistName => _anilistName;
+  @override
+  bool get isAdmin => _role.contains(User.roleAdmin);
 
   @override
   set email(String email) {
     _email = email;
-    _role.add('email');
+    _changed.add('email');
   }
 
   @override
   set name(String name) {
     _name = name;
-    _role.add('name');
+    _changed.add('name');
   }
 
   @override
   set roles(List<String> roles) {
-    _role = roles;
+    _role = List.of(roles);
     _changed.add('role');
   }
 
   @override
   set newPassword(String newPassword) {
     _newPassword = newPassword;
-    _role.add('newPassword');
+    _changed.add('newPassword');
+  }
+
+  @override
+  void setAnilist({String? name, String? token}) {
+    _anilistName = name ?? _anilistName;
+    _anilistToken = token;
+    _changed.add('anilist');
   }
 }

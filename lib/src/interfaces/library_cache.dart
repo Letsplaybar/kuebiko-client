@@ -2,7 +2,7 @@ import 'library.dart';
 
 abstract interface class LibraryCache {
 
-  Future<Library> getById(String id);
+  Future<Library> getById(int id);
 
   List<Library> getAll();
 

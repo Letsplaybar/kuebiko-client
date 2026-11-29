@@ -1,3 +1,4 @@
 - 0.1.0: Initial Release 
 - 0.1.1: Fixed double slash bug in url generation
 - 0.1.2: Fixed version bug in the url generation
+- 0.2.0: Adapted to the current Kuebiko API (v1, `?version=0.1`): integer ids, upload returns an import job, conversions/scans/metadata refresh return jobs, new setup (setup token, no MySQL), extended settings, tasks with retry, reviews, book update, series delete, typed exceptions for 409/422

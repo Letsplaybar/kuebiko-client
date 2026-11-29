@@ -1,24 +1,34 @@
-import 'dart:convert';
-
-import 'package:kuebiko_client/src/interfaces/series.dart';
-import 'package:kuebiko_client/src/kuebiko_http_client.dart';
 import 'package:dio/dio.dart';
-import 'package:kuebiko_client/src/models/book.dart';
 
 import '../interfaces/book.dart';
 import '../interfaces/cache_controller.dart';
+import '../interfaces/series.dart';
+import '../json.dart';
+import '../kuebiko_http_client.dart';
+import 'book.dart';
 
 class KuebikoSeries implements Series {
-  String _id;
+  /// Lock field names of the API ("locked").
+  static const String _fieldName = 'name';
+  static const String _fieldAuthor = 'author';
+  static const String _fieldDescription = 'description';
+  static const String _fieldNumberOfVolumes = 'number_of_volume';
+  static const String _fieldPublisher = 'publisher';
+  static const String _fieldLanguage = 'language';
+  static const String _fieldGenre = 'genre';
+  static const String _fieldAgeRating = 'age_rating';
+  static const String _fieldType = 'type';
+
+  final int _id;
   String _name;
   String? _author;
-  String _description;
+  String? _description;
   int? _numberOfVolumes;
-  String _publisher;
-  String _language;
-  String _genre;
-  int? _ageRating;
-  String _type;
+  String? _publisher;
+  String? _language;
+  List<String>? _genre;
+  String? _ageRating;
+  BookType? _type;
   List<String> _locked;
   final KuebikoHttpClient _httpClient;
   final CacheController _cacheController;
@@ -39,47 +49,48 @@ class KuebikoSeries implements Series {
       this._httpClient
   );
 
+  factory KuebikoSeries.fromJson(Map json, CacheController cacheController, KuebikoHttpClient httpClient) => KuebikoSeries(
+      toInt(json['id'])!,
+      json['name']?.toString() ?? '',
+      json['author'],
+      json['description'],
+      toInt(json['number_of_volumes']),
+      json['publisher'],
+      json['language'],
+      stringList(json['genre']),
+      json['age_rating']?.toString(),
+      BookType.fromValue(json['type']),
+      // older servers used "number_of_volumes" as lock name
+      (stringList(json['locked']) ?? []).map((field) => field == 'number_of_volumes' ? _fieldNumberOfVolumes : field).toList(),
+      cacheController,
+      httpClient
+  );
+
   static Future<List<Series>> getAll(CacheController cacheController, KuebikoHttpClient httpClient) async {
     Uri uri = httpClient.config.generateApiUri('/series');
     Response res = await httpClient.get(uri);
-    Map json = res.data is Map ? res.data : jsonDecode(res.data.toString());
-    List seriesRaw = json['series'];
-    return seriesRaw.map((seriesSingle) => KuebikoSeries(
-        seriesSingle['id'],
-        seriesSingle['name'],
-        seriesSingle['author'],
-        seriesSingle['description'],
-        seriesSingle['number_of_volumes'],
-        seriesSingle['publisher'],
-        seriesSingle['language'],
-        seriesSingle['genre'],
-        seriesSingle['age_rating'],
-        seriesSingle['type'],
-        seriesSingle['locked'].cast<String>(),
-        cacheController,
-        httpClient
-    )).toList();
+    List seriesRaw = jsonBody(res)['series'] ?? [];
+    return seriesRaw.map<Series>((seriesSingle) => KuebikoSeries.fromJson(seriesSingle, cacheController, httpClient)).toList();
   }
 
   static Future<Series> create({
     required String name,
-    required String author,
-    required String description,
-    required int numberOfVolumes,
-    required String publisher,
-    required String language,
-    required String genre,
-    required int ageRating,
-    required String type,
-    required List<String> locked,
+    String? author,
+    String? description,
+    int? numberOfVolumes,
+    String? publisher,
+    String? language,
+    List<String>? genre,
+    String? ageRating,
+    BookType? type,
+    List<String> locked = const [],
     required CacheController cacheController,
     required KuebikoHttpClient httpClient
   }) async {
-    // TODO test method
     Uri uri = httpClient.config.generateApiUri('/series/create');
     Response res = await httpClient.post(
         uri,
-        data: {
+        data: withoutNulls({
           'name': name,
           'author': author,
           'description': description,
@@ -88,13 +99,12 @@ class KuebikoSeries implements Series {
           'language': language,
           'genre': genre,
           'age_rating': ageRating,
-          'type': type,
+          'type': type?.value,
           'locked': locked
-        }
+        })
     );
-    Map json = res.data is Map ? res.data : jsonDecode(res.data.toString());
-    return KuebikoSeries(
-        json['series'],
+    Series series = KuebikoSeries(
+        toInt(jsonBody(res)['series'])!,
         name,
         author,
         description,
@@ -104,18 +114,19 @@ class KuebikoSeries implements Series {
         genre,
         ageRating,
         type,
-        locked,
+        List.of(locked),
         cacheController,
         httpClient
     );
+    await cacheController.seriesCache.update();
+    return series;
   }
 
   Future<void> update() async {
-    // TODO test method
     Uri uri = _httpClient.config.generateApiUri('/series/update');
     await _httpClient.put(
         uri,
-        data: {
+        data: withoutNulls({
           'series': id,
           'name': _name,
           'author': _author,
@@ -125,13 +136,24 @@ class KuebikoSeries implements Series {
           'language': _language,
           'genre': _genre,
           'age_rating': _ageRating,
-          'type': _type,
+          'type': _type?.value,
           'locked': _locked
-        }
+        })
     );
   }
-  
-  Future<List<Book>> books(BookSorting sorting, SortingDirection direction) async{
+
+  Future<void> delete() async {
+    Uri uri = _httpClient.config.generateApiUri(
+        '/series/delete',
+        queryParameters: {
+          'series': id
+        }
+    );
+    await _httpClient.delete(uri);
+    await _cacheController.seriesCache.update();
+  }
+
+  Future<List<Book>> books(BookSorting sorting, SortingDirection direction) async {
     Uri uri = _httpClient.config.generateApiUri(
         '/series/' + id.toString() + '/books',
         queryParameters: {
@@ -140,194 +162,89 @@ class KuebikoSeries implements Series {
         }
     );
     Response res = await _httpClient.get(uri);
-    Map json = res.data is Map ? res.data : jsonDecode(res.data.toString());
-
-    List<Book> books = [];
-
-    for (Map book in json['books']) {
-      books.add(
-          KuebikoBook(
-              book['id'],
-              await this._cacheController.libraryCache.getById(book['library']),
-              book['name'],
-              _cacheController,
-              _httpClient
-          )
-      );
-    }
-    return books;
+    return KuebikoBook.fromList(jsonBody(res)['books'], _cacheController, _httpClient);
   }
 
-  Series unlockName() {
-    this._locked.remove('name');
+  Series _unlock(String field) {
+    this._locked.remove(field);
     return this;
   }
 
-  Series unlockAuthor() {
-    this._locked.remove('author');
-    return this;
-  }
-
-  Series unlockDescription() {
-    this._locked.remove('description');
-    return this;
-  }
-
-  Series unlockNumberOfVolumes() {
-    this._locked.remove('number_of_volumes');
-    return this;
-  }
-
-  Series unlockPublisher() {
-    this._locked.remove('publisher');
-    return this;
-  }
-
-  Series unlockLanguage() {
-    this._locked.remove('language');
-    return this;
-  }
-
-  Series unlockGenre() {
-    this._locked.remove('genre');
-    return this;
-  }
-
-  Series unlockAgeRating() {
-    this._locked.remove('age_rating');
-    return this;
-  }
-
-  Series unlockType(){
-    this._locked.remove('type');
-    return this;
-  }
-
-  Series lockName(){
-    if(!this._locked.contains('name')){
-      this._locked.add('name');
+  Series _lock(String field) {
+    if (!this._locked.contains(field)) {
+      this._locked.add(field);
     }
     return this;
   }
 
-  Series lockAuthor(){
-    if(!this._locked.contains('author')){
-      this._locked.add('author');
-    }
-    return this;
-  }
+  Series unlockName() => _unlock(_fieldName);
 
-  Series lockDescription(){
-    if(!this._locked.contains('description')){
-      this._locked.add('description');
-    }
-    return this;
-  }
+  Series unlockAuthor() => _unlock(_fieldAuthor);
 
-  Series lockNumberOfVolumes(){
-    if(!this._locked.contains('number_of_volumes')){
-      this._locked.add('number_of_volumes');
-    }
-    return this;
-  }
+  Series unlockDescription() => _unlock(_fieldDescription);
 
-  Series lockPublisher(){
-    if(!this._locked.contains('publisher')){
-      this._locked.add('publisher');
-    }
-    return this;
-  }
+  Series unlockNumberOfVolumes() => _unlock(_fieldNumberOfVolumes);
 
-  Series lockLanguage(){
-    if(!this._locked.contains('language')){
-      this._locked.add('language');
-    }
-    return this;
-  }
+  Series unlockPublisher() => _unlock(_fieldPublisher);
 
-  Series lockGenre(){
-    if(!this._locked.contains('genre')){
-      this._locked.add('genre');
-    }
-    return this;
-  }
+  Series unlockLanguage() => _unlock(_fieldLanguage);
 
-  Series lockAgeRating(){
-    if(!this._locked.contains('age_rating')){
-      this._locked.add('age_rating');
-    }
-    return this;
-  }
+  Series unlockGenre() => _unlock(_fieldGenre);
 
-  Series lockType(){
-    if(!this._locked.contains('type')){
-      this._locked.add('type');
-    }
-    return this;
-  }
+  Series unlockAgeRating() => _unlock(_fieldAgeRating);
+
+  Series unlockType() => _unlock(_fieldType);
+
+  Series lockName() => _lock(_fieldName);
+
+  Series lockAuthor() => _lock(_fieldAuthor);
+
+  Series lockDescription() => _lock(_fieldDescription);
+
+  Series lockNumberOfVolumes() => _lock(_fieldNumberOfVolumes);
+
+  Series lockPublisher() => _lock(_fieldPublisher);
+
+  Series lockLanguage() => _lock(_fieldLanguage);
+
+  Series lockGenre() => _lock(_fieldGenre);
+
+  Series lockAgeRating() => _lock(_fieldAgeRating);
+
+  Series lockType() => _lock(_fieldType);
 
   @override
-  String get publisher => _publisher;
-
-  @override
-  int? get ageRating => _ageRating;
-
-  @override
-  String? get author => _author;
-
-  @override
-  String get description => _description;
-
-  @override
-  String get genre => _genre;
-
-  @override
-  String get language => _language;
+  int get id => _id;
 
   @override
   String get name => _name;
 
   @override
+  String? get author => _author;
+
+  @override
+  String? get description => _description;
+
+  @override
   int? get numberOfVolumes => _numberOfVolumes;
 
   @override
-  String get type => _type;
+  String? get publisher => _publisher;
 
   @override
-  void set publisher(String publisher) {
-    this._publisher = publisher;
-    this.lockPublisher();
-  }
+  String? get language => _language;
 
   @override
-  void set ageRating(int? ageRating) {
-    this._ageRating = ageRating;
-    this.lockAgeRating();
-  }
+  List<String>? get genre => _genre;
 
   @override
-  void set author(String? author) {
-    this._author = author;
-    this.lockAuthor();
-  }
+  String? get ageRating => _ageRating;
 
   @override
-  void set description(String description) {
-    this._description = description;
-    this.lockDescription();
-  }
+  BookType? get type => _type;
 
   @override
-  set genre(String genre) {
-    this._genre = genre;
-    this.lockGenre();
-  }
-
-  @override
-  set language(String language) {
-    this._language = language;
-    this.lockLanguage();
-  }
+  List<String> get locked => List.unmodifiable(_locked);
 
   @override
   set name(String name) {
@@ -336,17 +253,50 @@ class KuebikoSeries implements Series {
   }
 
   @override
-  void set numberOfVolumes(int? numberOfVolumes) {
+  set author(String? author) {
+    this._author = author;
+    this.lockAuthor();
+  }
+
+  @override
+  set description(String? description) {
+    this._description = description;
+    this.lockDescription();
+  }
+
+  @override
+  set numberOfVolumes(int? numberOfVolumes) {
     this._numberOfVolumes = numberOfVolumes;
     this.lockNumberOfVolumes();
   }
 
   @override
-  void set type(String type) {
-    this._type = type;
-    this.lockType();
+  set publisher(String? publisher) {
+    this._publisher = publisher;
+    this.lockPublisher();
   }
 
   @override
-  String get id => _id;
+  set language(String? language) {
+    this._language = language;
+    this.lockLanguage();
+  }
+
+  @override
+  set genre(List<String>? genre) {
+    this._genre = genre;
+    this.lockGenre();
+  }
+
+  @override
+  set ageRating(String? ageRating) {
+    this._ageRating = ageRating;
+    this.lockAgeRating();
+  }
+
+  @override
+  set type(BookType? type) {
+    this._type = type;
+    this.lockType();
+  }
 }

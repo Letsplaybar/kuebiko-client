@@ -5,7 +5,7 @@ Usage:
 ```dart
 import 'package:kuebiko_client/kuebiko_client.dart';
 
-main(){
+main() async {
   
   // With API Key
   KuebikoConfig config = KuebikoConfig(
@@ -26,6 +26,6 @@ main(){
       deviceName: 'demo Device',
   );
 
-  KuebikoClient client = KuebikoClient.login(config, 'username', 'password');
+  KuebikoClient client = await KuebikoClient.login(config, 'user@example.com', 'password');
 }
 ```

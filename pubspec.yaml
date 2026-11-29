@@ -1,5 +1,5 @@
 name: kuebiko_client
-version: 0.1.4
+version: 0.2.0
 homepage: https://kuebiko.app
 description: The API Client library for the ebook library software Kuebiko
 environment:

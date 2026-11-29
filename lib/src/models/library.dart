@@ -1,17 +1,16 @@
-import 'dart:convert';
-
-import 'package:kuebiko_client/src/interfaces/library.dart';
-import 'package:kuebiko_client/src/kuebiko_http_client.dart';
-
 import 'package:dio/dio.dart';
-import 'package:kuebiko_client/src/models/book.dart';
-import 'package:kuebiko_client/src/models/series.dart';
-import 'package:kuebiko_client/src/models/upload.dart';
 
 import '../interfaces/book.dart';
 import '../interfaces/cache_controller.dart';
+import '../interfaces/library.dart';
 import '../interfaces/series.dart';
+import '../json.dart';
+import '../kuebiko_http_client.dart';
+import 'book.dart';
 import 'book_meta.dart';
+import 'series.dart';
+import 'task.dart';
+import 'upload.dart';
 
 class KuebikoLibrary implements Library {
   final int id;
@@ -25,12 +24,11 @@ class KuebikoLibrary implements Library {
   static Future<List<Library>> getAll(CacheController cacheController, KuebikoHttpClient httpClient) async {
     Uri uri = httpClient.config.generateApiUri('/library');
     Response res = await httpClient.get(uri);
-    Map json = res.data is Map ? res.data : jsonDecode(res.data.toString());
-    List rawLibrary = json['library'];
-    return rawLibrary.map((library) => KuebikoLibrary(
-        library['id'],
-        library['name'],
-        library['path'],
+    List rawLibrary = jsonBody(res)['library'] ?? [];
+    return rawLibrary.map<Library>((library) => KuebikoLibrary(
+        toInt(library['id'])!,
+        library['name'].toString(),
+        library['path'].toString(),
         cacheController,
         httpClient
     )).toList();
@@ -45,79 +43,64 @@ class KuebikoLibrary implements Library {
           'name': name
         }
     );
-    Map json = res.data is Map ? res.data : jsonDecode(res.data.toString());
-    Library library = KuebikoLibrary(json['library'], name, path, cacheController, httpClient);
+    Library library = KuebikoLibrary(toInt(jsonBody(res)['library'])!, name, path, cacheController, httpClient);
     await cacheController.libraryCache.update();
     return library;
   }
 
-  KuebikoUpload upload(String filename, BookMeta meta, Stream<List<int>> fileContent, int fileLength)
-  => KuebikoBook.upload(this, meta, _cacheController, _httpClient, filename, fileContent, fileLength);
+  KuebikoUpload upload(String filename, Stream<List<int>> fileContent, int fileLength, {BookMeta? meta, AutoMerge autoMerge = AutoMerge.ignore})
+  => KuebikoBook.upload(this, _cacheController, _httpClient, filename, fileContent, fileLength, meta: meta, autoMerge: autoMerge);
 
-  void scan() {
+  Future<Task> scan() async {
     Uri uri = _httpClient.config.generateApiUri(
         '/library/scan',
         queryParameters: {
-          'library': id.toString()
+          'library': id
         }
     );
-    _httpClient.put(uri);
+    Response res = await _httpClient.put(uri);
+    return Task.fromJobResponse(jsonBody(res), JobType.scan);
   }
 
-  void update(){
-    Uri uri = _httpClient.config.generateApiUri(
-        '/library/update'
-    );
-    _httpClient.put(
+  Future<void> update() async {
+    Uri uri = _httpClient.config.generateApiUri('/library/update');
+    await _httpClient.put(
         uri,
         data: {
-          'library': id.toString(),
+          'library': id,
           'name': name,
           'path': path
         }
     );
   }
 
-  void renewMetadata(){
+  Future<Task> renewMetadata() async {
     Uri uri = _httpClient.config.generateApiUri(
         '/library/metadata',
         queryParameters: {
-          'library': id.toString()
+          'library': id
         }
     );
-    _httpClient.put(uri);
+    Response res = await _httpClient.put(uri);
+    return Task.fromJobResponse(jsonBody(res), JobType.metadataRefresh);
   }
 
   Future<void> delete() async {
     Uri uri = _httpClient.config.generateApiUri(
         '/library/delete',
         queryParameters: {
-          'library': id.toString()
+          'library': id
         }
     );
     await _httpClient.delete(uri);
+    await _cacheController.libraryCache.update();
   }
 
   Future<List<Series>> series() async {
-    Uri uri = _httpClient.config.generateApiUri('/'+this.id.toString() + '/series');
+    Uri uri = _httpClient.config.generateApiUri('/' + this.id.toString() + '/series');
     Response res = await _httpClient.get(uri);
-    Map json = res.data is Map ? res.data : jsonDecode(res.data.toString());
-    List seriesRaw = json['series'];
-    return seriesRaw.map((seriesSingle) => KuebikoSeries(
-        seriesSingle['id'],
-        seriesSingle['name'],
-        seriesSingle['author'],
-        seriesSingle['description'],
-        seriesSingle['number_of_volumes'],
-        seriesSingle['publisher'],
-        seriesSingle['language'],
-        seriesSingle['genre'],
-        seriesSingle['age_rating'],
-        seriesSingle['type'],
-        seriesSingle['locked'].cast<String>(),
-        _cacheController,
-        _httpClient
-    )).toList();
+    List seriesRaw = jsonBody(res)['series'] ?? [];
+    return seriesRaw.map<Series>((seriesSingle) => KuebikoSeries.fromJson(seriesSingle, _cacheController, _httpClient)).toList();
   }
 
   Future<List<Book>> books(BookSorting sorting, SortingDirection direction) async {
@@ -128,20 +111,12 @@ class KuebikoLibrary implements Library {
           'direction': direction.name
         }
     );
-
     Response res = await _httpClient.get(uri);
-    Map json = res.data is Map ? res.data : jsonDecode(res.data.toString());
-
-    return json['books'].map<Book>((book) => KuebikoBook(
-        book['id'],
-        this,
-        book['name'],
-        _cacheController,
-        _httpClient
-    )).toList();
+    return KuebikoBook.fromList(jsonBody(res)['books'], _cacheController, _httpClient, library: this);
   }
 
-  static Future<List<String>> getFolderContent(String path, KuebikoHttpClient httpClient) async {
+  /// Admin: sub folders of [path] (relative to the libraries root; empty for the root).
+  static Future<List<String>> getFolderContent(String? path, KuebikoHttpClient httpClient) async {
     Uri uri = httpClient.config.generateApiUri(
         '/folder',
         queryParameters: {
@@ -149,22 +124,29 @@ class KuebikoLibrary implements Library {
         }
     );
     Response res = await httpClient.get(uri);
-    Map json = res.data is Map ? res.data : jsonDecode(res.data.toString());
-    return json['child'].cast<String>();
+    return stringList(jsonBody(res)['child']) ?? [];
   }
 
+  /// Admin: creates a folder (relative to the libraries root).
   static Future<void> createFolder(String path, KuebikoHttpClient httpClient) async {
-    Uri uri = httpClient.config.generateApiUri('/folder');
+    Uri uri = httpClient.config.generateApiUri(
+        '/folder',
+        queryParameters: {
+          'path': path
+        }
+    );
     await httpClient.put(uri);
   }
 
-  static void scanAll(KuebikoHttpClient httpClient){
+  static Future<Task> scanAll(KuebikoHttpClient httpClient) async {
     Uri uri = httpClient.config.generateApiUri('/scan');
-    httpClient.put(uri);
+    Response res = await httpClient.put(uri);
+    return Task.fromJobResponse(jsonBody(res), JobType.scan);
   }
 
-  static void renewMetadataAll(KuebikoHttpClient httpClient){
+  static Future<Task> renewMetadataAll(KuebikoHttpClient httpClient) async {
     Uri uri = httpClient.config.generateApiUri('/renewMetadata');
-    httpClient.put(uri);
+    Response res = await httpClient.put(uri);
+    return Task.fromJobResponse(jsonBody(res), JobType.metadataRefresh);
   }
 }

@@ -1,13 +1,18 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 import 'package:kuebiko_client/src/exception/client_upgrade_needed_exception.dart';
+import 'package:kuebiko_client/src/exception/conflict_exception.dart';
 import 'package:kuebiko_client/src/exception/file_not_found_exception.dart';
 import 'package:kuebiko_client/src/exception/invalid_key_exception.dart';
 import 'package:kuebiko_client/src/exception/missing_key_exception.dart';
 import 'package:kuebiko_client/src/exception/server_maintenance_exception.dart';
 import 'package:kuebiko_client/src/exception/server_upgrade_needed_exception.dart';
-import 'dart:convert';
+import 'package:kuebiko_client/src/exception/validation_exception.dart';
 import 'package:kuebiko_client/src/kuebiko_config.dart';
 import 'package:kuebiko_client/src/models/download.dart';
+import 'package:version/version.dart';
 
 class KuebikoHttpClient {
   final KuebikoConfig config;
@@ -16,28 +21,48 @@ class KuebikoHttpClient {
   KuebikoHttpClient(this.config) {
     _dio = Dio();
 
-    // Configure interceptors
     _dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: (options, handler) {
-          options.headers['User-Agent'] = config.appName + '/' +
-              config.appVersion.toString() + '(KuebikoDartClient/' +
-              config.libraryVersion.toString() + ') / ' + config.deviceName;
-          if (config.apiKey != null) {
+          options.headers['User-Agent'] = config.userAgent;
+          options.headers['Accept'] ??= 'application/json';
+          if (config.apiKey != null && !options.headers.containsKey('X-API-Key')) {
             options.headers['X-API-Key'] = config.apiKey!;
           }
           handler.next(options);
-        },
-        onError: (error, handler) {
-          _errorCheck(error);
-          handler.next(error);
         },
       ),
     );
   }
 
+  Map _errorBody(DioException error) {
+    dynamic data = error.response?.data;
+    try {
+      if (data is Map) {
+        return data;
+      }
+      if (data is List<int>) {
+        data = utf8.decode(data);
+      }
+      if (data is String && data.isNotEmpty) {
+        dynamic decoded = jsonDecode(data);
+        if (decoded is Map) {
+          return decoded;
+        }
+      }
+    } catch (_) {
+      // no JSON body (e.g. streamed or binary responses)
+    }
+    return {};
+  }
+
   void _errorCheck(DioException error) {
     final statusCode = error.response?.statusCode;
+    if (statusCode == null) {
+      return;
+    }
+    final Map body = _errorBody(error);
+    final String? message = body['message']?.toString();
     switch (statusCode) {
       case 401:
         throw MissingKeyException();
@@ -45,17 +70,24 @@ class KuebikoHttpClient {
         throw InvalidKeyException();
       case 404:
         throw FileNotFoundException();
+      case 409:
+        throw ConflictException(message);
+      case 422:
+        throw ValidationException(message);
       case 426:
-        Map json = error.response?.data is Map 
-            ? error.response!.data 
-            : jsonDecode(error.response?.data ?? '{}');
-        int ownVersion = int.parse(config.apiVersion.replaceAll('v', ''));
-        int serverVersion = int.parse(json['version'].replaceAll('v', ''));
-        if (ownVersion > serverVersion) {
-          throw ServerUpgradeNeededException();
-        } else {
-          throw ClientUpgradeNeededException();
+        // The body only carries the server (app) version; a higher one means the client is outdated.
+        try {
+          Version own = Version.parse(config.apiVersion);
+          Version server = Version.parse(body['version'].toString().replaceAll('v', ''));
+          if (own > server) {
+            throw ServerUpgradeNeededException();
+          }
+        } on ServerUpgradeNeededException {
+          rethrow;
+        } catch (_) {
+          // unknown version format
         }
+        throw ClientUpgradeNeededException();
       case 503:
         throw ServerMaintenanceModeException();
     }
@@ -73,6 +105,20 @@ class KuebikoHttpClient {
     }
   }
 
+  Future<Uint8List> getBytes(Uri url, {Map<String, String>? headers}) async {
+    try {
+      final response = await _dio.get<List<int>>(
+        url.toString(),
+        options: Options(headers: headers, responseType: ResponseType.bytes),
+      );
+      final data = response.data ?? [];
+      return data is Uint8List ? data : Uint8List.fromList(data);
+    } on DioException catch (e) {
+      _errorCheck(e);
+      rethrow;
+    }
+  }
+
   Future<KuebikoDownload> getFile(Uri url, {Map<String, String>? headers}) async {
     try {
       final response = await _dio.get<ResponseBody>(
@@ -84,12 +130,25 @@ class KuebikoHttpClient {
       );
       return KuebikoDownload(
         stream: response.data!.stream,
-        length: int.parse(response.headers.value('content-length') ?? '0'),
+        length: int.tryParse(response.headers.value('content-length') ?? '') ?? 0,
+        filename: _filename(response.headers.value('content-disposition')),
       );
     } on DioException catch (e) {
       _errorCheck(e);
       rethrow;
     }
+  }
+
+  static String? _filename(String? contentDisposition) {
+    if (contentDisposition == null) {
+      return null;
+    }
+    RegExpMatch? encoded = RegExp(r"filename\*=(?:UTF-8'')?([^;]+)", caseSensitive: false).firstMatch(contentDisposition);
+    if (encoded != null) {
+      return Uri.decodeComponent(encoded.group(1)!.trim().replaceAll('"', ''));
+    }
+    RegExpMatch? plain = RegExp(r'filename="?([^";]+)"?', caseSensitive: false).firstMatch(contentDisposition);
+    return plain?.group(1)?.trim();
   }
 
   Future<Response> post(Uri url,
@@ -149,14 +208,14 @@ class KuebikoHttpClient {
   }
 
   Future<Response> uploadWithProgress(
-    String url,
+    Uri url,
     FormData formData, {
     Map<String, String>? headers,
     required void Function(int sent, int total) onSendProgress,
   }) async {
     try {
       return await _dio.post(
-        url,
+        url.toString(),
         data: formData,
         options: Options(headers: headers),
         onSendProgress: onSendProgress,
