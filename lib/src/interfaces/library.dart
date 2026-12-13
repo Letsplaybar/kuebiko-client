@@ -2,15 +2,16 @@ import 'package:kuebiko_client/src/models/upload.dart';
 
 import '../interfaces/book.dart';
 import '../models/book_meta.dart';
+import '../models/book_hints.dart';
 import '../models/task.dart';
 import 'series.dart';
 
 abstract interface class Library {
-  int get id;
-  String get name;
-  set name(String name);
-  String get path;
-  set path(String path);
+  final int id;
+  String name;
+  String path;
+
+  Library(this.id, this.name, this.path);
 
   /// Admin: scans the library folder for new or changed files.
   Future<Task> scan();
@@ -25,8 +26,11 @@ abstract interface class Library {
 
   Future<List<Series>> series();
 
-  /// Uploads a book into this library. [meta] are optional hints for the metadata lookup.
-  KuebikoUpload upload(String filename, Stream<List<int>> fileContent, int fileLength, {BookMeta? meta, AutoMerge autoMerge = AutoMerge.ignore});
+  /// Uploads a book into this library. The server creates an import job (`KuebikoUpload.task`);
+  /// `KuebikoUpload.book` completes once the job created the book.
+  /// [meta] and [hints] are hints for the metadata lookup ([hints] wins), [autoMerge] decides
+  /// what happens when the book already exists.
+  KuebikoUpload upload(String filename, BookMeta? meta, Stream<List<int>> fileContent, int fileLength, {BookHints? hints, AutoMerge autoMerge = AutoMerge.ignore});
 
   Future<List<Book>> books(BookSorting sorting, SortingDirection direction);
 }

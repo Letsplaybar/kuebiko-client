@@ -89,6 +89,18 @@ class Task {
     this.updatedAt
   });
 
+  /// Short human readable description, e.g. `import pg84.epub (running, extract)`.
+  String get description {
+    String text = type?.value ?? 'job';
+    if (filename != null) {
+      text += ' ' + filename!;
+    } else if (format != null) {
+      text += ' ' + format!;
+    }
+    List<String> state = [if (status != null) status!.value, if (phase != null) phase!];
+    return state.isEmpty ? text : text + ' (' + state.join(', ') + ')';
+  }
+
   factory Task.fromJson(Map json) => Task(
       id: json['id'].toString(),
       type: JobType.fromValue(json['type']),

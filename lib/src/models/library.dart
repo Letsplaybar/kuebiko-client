@@ -7,6 +7,7 @@ import '../interfaces/series.dart';
 import '../json.dart';
 import '../kuebiko_http_client.dart';
 import 'book.dart';
+import 'book_hints.dart';
 import 'book_meta.dart';
 import 'series.dart';
 import 'task.dart';
@@ -48,8 +49,8 @@ class KuebikoLibrary implements Library {
     return library;
   }
 
-  KuebikoUpload upload(String filename, Stream<List<int>> fileContent, int fileLength, {BookMeta? meta, AutoMerge autoMerge = AutoMerge.ignore})
-  => KuebikoBook.upload(this, _cacheController, _httpClient, filename, fileContent, fileLength, meta: meta, autoMerge: autoMerge);
+  KuebikoUpload upload(String filename, BookMeta? meta, Stream<List<int>> fileContent, int fileLength, {BookHints? hints, AutoMerge autoMerge = AutoMerge.ignore})
+  => KuebikoBook.upload(this, meta, _cacheController, _httpClient, filename, fileContent, fileLength, hints: hints, autoMerge: autoMerge);
 
   Future<Task> scan() async {
     Uri uri = _httpClient.config.generateApiUri(

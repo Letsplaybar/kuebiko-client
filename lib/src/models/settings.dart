@@ -3,7 +3,9 @@ import 'package:dio/dio.dart';
 import '../exception/no_parameter_exception.dart';
 import '../json.dart';
 import '../kuebiko_http_client.dart';
-import 'book_meta.dart';
+import '../interfaces/user.dart';
+import 'book_hints.dart';
+import 'mysql_config.dart';
 import 'review.dart';
 import 'server_settings.dart';
 import 'smtp_config.dart';
@@ -59,8 +61,12 @@ class Settings {
     return ServerStatus.fromJson(jsonBody(res));
   }
 
+  /// Returns the URL of the API documentation (Swagger UI), see [documentationLinks].
+  static Future<Uri> docs(KuebikoHttpClient httpClient) async =>
+      (await documentationLinks(httpClient)).api;
+
   /// Returns the links to the manual and the API documentation.
-  static Future<DocumentationLinks> docs(KuebikoHttpClient httpClient) async {
+  static Future<DocumentationLinks> documentationLinks(KuebikoHttpClient httpClient) async {
     ServerStatus status = await serverStatus(httpClient);
     if (status.docs != null) {
       return status.docs!;
@@ -77,8 +83,20 @@ class Settings {
     return (jsonBody(res)['doc'] as Map).cast<String, dynamic>();
   }
 
+  /// Admin: returns the server settings as sent by the server (secrets masked);
+  /// `smtp` is converted to a [SmtpConfig]. See [getServerSettings].
+  Future<Map<String, dynamic>> get() async {
+    Uri uri = _httpClient.config.generateApiUri('/settings');
+    Response res = await _httpClient.get(uri);
+    Map<String, dynamic> settings = Map.of((jsonBody(res)['settings'] as Map? ?? {}).cast<String, dynamic>());
+    if (settings['smtp'] is Map) {
+      settings['smtp'] = SmtpConfig.fromJson(settings['smtp']);
+    }
+    return settings;
+  }
+
   /// Admin: returns the server settings (secrets masked).
-  Future<ServerSettings> get() async {
+  Future<ServerSettings> getServerSettings() async {
     Uri uri = _httpClient.config.generateApiUri('/settings');
     Response res = await _httpClient.get(uri);
     return ServerSettings.fromJson(jsonBody(res)['settings'] ?? {});
@@ -118,39 +136,45 @@ class Settings {
     return ServerSettings.fromJson(jsonBody(res)['settings'] ?? {});
   }
 
-  /// First setup with the token printed by `php artisan init` (sent as X-API-Key):
-  /// creates the first admin and stores the settings. Returns the id of the admin.
+  /// First setup: creates the first admin ([adminUser] with [adminPassword]) and stores the settings.
+  /// Needs the token printed by `php artisan init` as [setupToken] (or as API key of the config).
+  /// The database is configured on the server through its environment, [mysqlConfig] is ignored.
+  /// Returns the id of the admin.
   static Future<int> setup({
     required KuebikoHttpClient httpClient,
-    required String setupToken,
+    SmtpConfig? smtpConfig,
+    @Deprecated('The server ignores it') MysqlConfig? mysqlConfig,
+    int? scanInterval,
     required Uri url,
-    required String adminName,
-    required String adminEmail,
+    String? anilistToken,
+    required User adminUser,
     required String adminPassword,
     String? adminAnilistName,
     String? adminAnilistToken,
+    String? setupToken,
     ServerSettings? settings
   }) async {
     Uri uri = httpClient.config.generateApiUri('/setup');
 
     Map<String, dynamic> anilist = withoutNulls({'name': adminAnilistName, 'token': adminAnilistToken});
     Map<String, dynamic> admin = {
-      'email': adminEmail,
-      'name': adminName,
+      'email': adminUser.email,
+      'name': adminUser.name,
       'password': adminPassword,
       if (anilist.isNotEmpty) 'anilist': anilist
     };
 
     Response res = await httpClient.post(
         uri,
-        headers: {'X-API-Key': setupToken},
+        headers: setupToken == null ? null : {'X-API-Key': setupToken},
         data: {
           ...?settings?.toJson(),
+          ...ServerSettings(smtp: smtpConfig, scanInterval: scanInterval, anilistToken: anilistToken).toJson(),
           'url': url.toString(),
           'admin': admin
         }
     );
-    return toInt(jsonBody(res)['user'])!;
+    return toInt(jsonBody(res)['user']) ?? 0;
   }
 
   /// Processing jobs; admins see all jobs, users their own.
@@ -193,7 +217,7 @@ class Settings {
   Future<Task> decideReview(
       String id,
       ReviewAction action,
-      {PdfMode? pdfMode, int? candidate, String? comment, BookMeta? meta}
+      {PdfMode? pdfMode, int? candidate, String? comment, BookHints? meta}
   ) async {
     Uri uri = _httpClient.config.generateApiUri('/review/' + id);
     Response res = await _httpClient.post(

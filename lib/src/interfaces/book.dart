@@ -22,8 +22,12 @@ enum SortingDirection {
 /// Formats a book can be downloaded or converted to.
 enum Formats {
   epub,
-  cbz,
-  pdf
+  @Deprecated('Not supported by the server anymore, use cbz')
+  ebz,
+  pdf,
+  @Deprecated('Not supported by the server anymore')
+  azw3,
+  cbz
 }
 
 enum BookType {
@@ -56,21 +60,34 @@ enum AutoMerge {
 }
 
 abstract interface class Book {
-  int get id;
-  String get name;
+  final int id;
+  String name;
+
+  Book(this.id, this.name);
+
+  /// Path of the file relative to the libraries root (if known).
   String? get path;
 
-  /// Downloads the stored file, or a finished conversion when [format] differs from it
-  /// (throws a ConflictException if it has not been converted yet, see [convert]).
+  /// Downloads the book in [format]. Returns the stored file when it already has this
+  /// format, otherwise a finished conversion (ConflictException if it is not converted yet,
+  /// see [convert]). Without a format the stored file is returned.
   Future<KuebikoDownload> download([Formats? format]);
 
-  /// Requests a conversion; finished conversions are reused until they expire.
-  Future<Conversion> convert(Formats format);
+  /// Requests a conversion and returns its convert id (see [startConversion] for details).
+  Future<String> convert(Formats format);
 
-  Future<Conversion> convertStatus(String convertId);
+  /// Returns the status of a conversion (`waiting`, `running`, `completed`, `failed`, `expired`, ...).
+  Future<String> convertStatus(String convertId);
+
+  /// Requests a conversion; finished conversions are reused until they expire.
+  Future<Conversion> startConversion(Formats format);
+
+  /// The full state of a conversion (progress, expiry, download url).
+  Future<Conversion> conversionStatus(String convertId);
 
   Future<void> delete();
 
+  /// The metadata of the book as returned by the server; `series` is resolved to a Series.
   Future<Map> metadata();
 
   /// Admin: changes metadata and locks; the file is renamed when name, series or number change.
@@ -90,9 +107,10 @@ abstract interface class Book {
     List<String>? locked
   });
 
-  /// Admin: fetches the metadata again (locked fields stay).
+  /// Admin: fetches the metadata again (locked fields stay). Returns the metadata job.
   Future<Task> renewMetadata();
 
+  /// The cover image, optionally scaled down by the server.
   Future<Uint8List> cover({int? maxWidth, int? maxHeight});
 
   Future<void> setProgress(Progress progress);

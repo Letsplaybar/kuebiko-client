@@ -15,9 +15,9 @@ class KuebikoSeriesCache implements SeriesCache {
 
   KuebikoSeriesCache(this._cacheController, this._httpClient);
 
-  Series? _find(int id) {
+  Series? _find(String id) {
     for (Series element in _elements) {
-      if (element.id == id) {
+      if (element.id.toString() == id) {
         return element;
       }
     }
@@ -25,7 +25,7 @@ class KuebikoSeriesCache implements SeriesCache {
   }
 
   /// Throws a FileNotFoundException if the server does not know the series.
-  Future<Series> getById(int id) async {
+  Future<Series> getById(String id) async {
     Series? series = _find(id);
     if (series == null) {
       await update();
@@ -37,7 +37,7 @@ class KuebikoSeriesCache implements SeriesCache {
     return series;
   }
 
-  List<Series> getAll() => List.unmodifiable(_elements);
+  List<Series> getAll() => List.of(_elements);
 
   Future<void> update() async {
     _elements = await KuebikoSeries.getAll(_cacheController, _httpClient);

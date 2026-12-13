@@ -13,11 +13,14 @@ import '../models/upload.dart';
 import '../interfaces/book.dart';
 import '../interfaces/cache_controller.dart';
 import '../interfaces/library.dart';
+import '../exception/job_failed_exception.dart';
+import 'book_hints.dart';
 import 'book_meta.dart';
 
 class KuebikoBook implements Book {
   final int id;
   String name;
+  @override
   String? path;
   Library _library;
   final CacheController _cacheController;
@@ -30,7 +33,7 @@ class KuebikoBook implements Book {
 
   /// Builds a book from a list entry (`{id, name, path?, library}`).
   static Future<Book> fromListItem(Map item, CacheController cacheController, KuebikoHttpClient httpClient, {Library? library}) async {
-    Library bookLibrary = library ?? await cacheController.libraryCache.getById(toInt(item['library'])!);
+    Library bookLibrary = library ?? await cacheController.libraryCache.getById(toInt(item['library'])!.toString());
     return KuebikoBook(
         toInt(item['id'])!,
         bookLibrary,
@@ -52,12 +55,13 @@ class KuebikoBook implements Book {
   /// Uploads a book; the server stores it and creates an import job for the worker.
   static KuebikoUpload upload(
       Library library,
+      BookMeta? meta,
       CacheController cacheController,
       KuebikoHttpClient httpClient,
       String filename,
       Stream<List<int>> fileStream,
       int fileLength,
-      {BookMeta? meta, AutoMerge autoMerge = AutoMerge.ignore}
+      {BookHints? hints, AutoMerge autoMerge = AutoMerge.ignore}
   ) {
     final progressController = StreamController<double>();
 
@@ -69,11 +73,12 @@ class KuebikoBook implements Book {
       ),
       'library': library.id.toString(),
       'autoMerge': autoMerge.name,
-      ...?meta?.toMap().map((key, value) => MapEntry(key, value.toString())),
+      ...?meta?.toHints().toMap().map((key, value) => MapEntry(key, value.toString())),
+      ...?hints?.toMap().map((key, value) => MapEntry(key, value.toString())),
     });
 
     Future<Task> task = httpClient.uploadWithProgress(
-      httpClient.config.generateApiUri('/upload'),
+      httpClient.config.generateApiUri('/upload').toString(),
       formData,
       onSendProgress: (sent, total) {
         if (total > 0) {
@@ -94,9 +99,45 @@ class KuebikoBook implements Book {
       progressController.close();
       throw error;
     });
+    // errors are delivered to the users of task and book
+    task.ignore();
 
-    return KuebikoUpload(progressController.stream, task);
+    return KuebikoUpload.fromTask(
+        progressController.stream,
+        task,
+        () async => _waitForBook(await task, library, cacheController, httpClient)
+    );
   }
+
+  /// Polls the import job until it is finished and returns the created book.
+  static Future<Book> _waitForBook(Task task, Library library, CacheController cacheController, KuebikoHttpClient httpClient) async {
+    Uri uri = httpClient.config.generateApiUri('/tasks/' + task.id);
+    while (true) {
+      task = Task.fromJson(jsonBody(await httpClient.get(uri))['task']);
+      if (task.status == JobStatus.failed || task.status == JobStatus.expired) {
+        throw JobFailedException(task);
+      }
+      if (task.status == JobStatus.completed) {
+        if (task.book == null) {
+          throw JobFailedException(task);
+        }
+        Library bookLibrary = task.library == null || task.library == library.id
+            ? library
+            : await cacheController.libraryCache.getById(task.library.toString());
+        KuebikoBook book = KuebikoBook(task.book!, bookLibrary, task.filename ?? '', cacheController, httpClient);
+        Map metadata = jsonBody(await httpClient.get(
+            httpClient.config.generateApiUri('/metadata', queryParameters: book._ids)
+        ))['book'] ?? {};
+        book.name = metadata['name']?.toString() ?? book.name;
+        book.path = metadata['path']?.toString();
+        return book;
+      }
+      await Future.delayed(uploadPollInterval);
+    }
+  }
+
+  /// How often [KuebikoUpload.book] asks the server whether the import is finished.
+  static Duration uploadPollInterval = Duration(seconds: 1);
 
   static Future<List<Book>> getBooks(BookSorting sort, SortingDirection direction, CacheController cacheController, KuebikoHttpClient httpClient) async {
     Uri uri = httpClient.config.generateApiUri(
@@ -126,7 +167,17 @@ class KuebikoBook implements Book {
     return await this._httpClient.getFile(uri);
   }
 
-  Future<Conversion> convert(Formats format) async {
+  Future<String> convert(Formats format) async {
+    Conversion conversion = await startConversion(format);
+    return conversion.convertId ?? '';
+  }
+
+  Future<String> convertStatus(String convertId) async {
+    Conversion conversion = await conversionStatus(convertId);
+    return conversion.status?.value ?? '';
+  }
+
+  Future<Conversion> startConversion(Formats format) async {
     Uri uri = this._httpClient.config.generateApiUri(
         '/convert',
         queryParameters: {
@@ -138,7 +189,7 @@ class KuebikoBook implements Book {
     return Conversion.fromJson(jsonBody(res));
   }
 
-  Future<Conversion> convertStatus(String convertId) async {
+  Future<Conversion> conversionStatus(String convertId) async {
     Uri uri = _httpClient.config.generateApiUri(
         '/convert/status',
         queryParameters: {
@@ -160,9 +211,7 @@ class KuebikoBook implements Book {
     Response res = await _httpClient.get(uri);
     Map metadata = Map.of(jsonBody(res)['book'] ?? {});
     int? seriesId = metadata['series'] is Map ? toInt(metadata['series']['id']) : null;
-    metadata['series'] = seriesId == null ? null : await _cacheController.seriesCache.getById(seriesId);
-    metadata['type'] = BookType.fromValue(metadata['type']) ?? metadata['type'];
-    metadata['locked'] = stringList(metadata['locked']) ?? <String>[];
+    metadata['series'] = seriesId == null ? null : await _cacheController.seriesCache.getById(seriesId.toString());
     return metadata;
   }
 
@@ -246,6 +295,6 @@ class KuebikoBook implements Book {
     Uri uri = this._httpClient.config.generateApiUri(_progressPath);
     Response res = await _httpClient.get(uri);
     Map json = jsonBody(res);
-    return Progress(currentPage: toInt(json['reading_page']) ?? 0, maxPage: toInt(json['max_page']));
+    return Progress(currentPage: toInt(json['reading_page']) ?? 0, maxPage: toInt(json['max_page']) ?? 0);
   }
 }

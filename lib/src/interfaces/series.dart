@@ -2,16 +2,30 @@ import '../interfaces/book.dart';
 
 abstract interface class Series {
 
-  int get id;
+  String get id;
   String get name;
   String? get author;
-  String? get description;
+  String get description;
   int? get numberOfVolumes;
-  String? get publisher;
-  String? get language;
-  List<String>? get genre;
-  String? get ageRating;
-  BookType? get type;
+  String get publisher;
+  String get language;
+
+  /// The genres separated by `, ` (see [genres]).
+  String get genre;
+
+  /// The age rating if it is a number (see [ageRatingText]).
+  int? get ageRating;
+
+  /// The type as sent by the server, e.g. `Manga` or `Light Novel` (see [bookType]).
+  String get type;
+
+  /// The genres as a list.
+  List<String> get genres;
+
+  /// The age rating as stored on the server (it can also be text).
+  String? get ageRatingText;
+
+  BookType? get bookType;
 
   /// Fields the metadata worker must not overwrite.
   List<String> get locked;
@@ -20,19 +34,26 @@ abstract interface class Series {
 
   void set author(String? author);
 
-  void set description(String? description);
+  void set description(String description);
 
   void set numberOfVolumes(int? numberOfVolumes);
 
-  void set publisher(String? publisher);
+  void set publisher(String publisher);
 
-  void set language(String? language);
+  void set language(String language);
 
-  void set genre(List<String>? genre);
+  /// Comma separated genres.
+  void set genre(String genre);
 
-  void set ageRating(String? ageRating);
+  void set ageRating(int? ageRating);
 
-  void set type(BookType? type);
+  void set type(String type);
+
+  void set genres(List<String> genres);
+
+  void set ageRatingText(String? ageRating);
+
+  void set bookType(BookType? type);
 
   /// Admin: saves all fields and locks.
   Future<void> update();

@@ -66,16 +66,15 @@ void main() {
     Progress progress = await book.getProgress();
     expect(progress.maxPage, 150);
     expect(progress.currentPage, 12);
-    await book.setProgress(Progress(currentPage: 13));
+    await book.setProgress(Progress(currentPage: 13, maxPage: 150));
     expect(requests.last.url.queryParameters['reading_page'], '13');
 
     Map metadata = await book.metadata();
     expect(metadata['name'], 'Frankenstein');
     expect(metadata['series'], isA<Series>());
-    expect((metadata['series'] as Series).id, 1);
+    expect((metadata['series'] as Series).id, '1');
     expect(metadata['number_of_volume'], 1.5);
-    expect(metadata['type'], BookType.lightNovel);
-    expect(metadata['locked'], ['name']);
+    expect(metadata['type'], 'Light Novel');
 
     await book.update(name: 'Frankenstein 2', numberOfVolume: 2.5, releaseDate: DateTime(1818, 1, 1), locked: ['name']);
     expect(bodies.last, {
@@ -85,12 +84,15 @@ void main() {
     expect(book.name, 'Frankenstein 2');
     expect(book.path, 'lib/Frankenstein 2.epub');
 
-    Conversion conversion = await book.convert(Formats.pdf);
+    expect(await book.convert(Formats.pdf), convertId);
+    expect(await book.convertStatus(convertId), 'completed');
+
+    Conversion conversion = await book.startConversion(Formats.pdf);
     expect(conversion.convertId, convertId);
     expect(conversion.status, JobStatus.waiting);
     expect(requests.last.url.queryParameters['format'], 'pdf');
 
-    Conversion status = await book.convertStatus(convertId);
+    Conversion status = await book.conversionStatus(convertId);
     expect(status.isReady, true);
     expect(status.expiresAt, DateTime.utc(2026, 1, 8, 10));
 
@@ -116,14 +118,15 @@ void main() {
     File file = File('test/assets/pg84.epub');
     KuebikoUpload upload = library.upload(
         'pg84.epub',
+        BookMeta(name: 'Frankenstein', volNumber: 1, releaseDate: DateTime(1818), author: 'Mary Shelley', language: 'en', maxPage: 150),
         file.openRead(),
         file.lengthSync(),
-        meta: BookMeta(name: 'Frankenstein', number: 1.5, type: BookType.lightNovel),
+        hints: BookHints(number: 1.5, type: BookType.lightNovel),
         autoMerge: AutoMerge.newer
     );
     List<double> progress = [];
     upload.stream.listen(progress.add);
-    Task task = await upload.task;
+    Task task = (await upload.task)!;
     expect(task.id, jobId);
     expect(task.type, JobType.import);
     expect(task.filename, 'pg84.epub');
@@ -132,6 +135,11 @@ void main() {
     expect(body, contains('name="autoMerge"\r\n\r\nnewer'));
     expect(body, contains('name="number"\r\n\r\n1.5'));
     expect(body, contains('name="type"\r\n\r\nLight Novel'));
+    expect(body, contains('name="author"\r\n\r\nMary Shelley'));
+
+    Book book = await upload.book;
+    expect(book.id, 1);
+    expect(book.name, 'Frankenstein');
 
     Task finished = await client.getSettings().task(task.id);
     expect(finished.status, JobStatus.completed);
@@ -148,23 +156,29 @@ void main() {
     List<Review> reviews = await settings.reviews();
     expect(reviews.single.reason, 'metadata');
     expect(reviews.single.candidates.length, 1);
-    Task decided = await settings.decideReview(jobId, ReviewAction.retry, candidate: 0, meta: BookMeta(name: 'Frankenstein'));
+    Task decided = await settings.decideReview(jobId, ReviewAction.retry, candidate: 0, meta: BookHints(name: 'Frankenstein'));
     expect(decided.status, JobStatus.waiting);
     expect(bodies.last, {'action': 'retry', 'candidate': 0, 'name': 'Frankenstein'});
 
     expect(await client.status(), 'Running');
-    DocumentationLinks docs = await client.docs();
+    expect((await client.docs()).toString(), 'http://localhost/docs/api');
+    DocumentationLinks docs = await client.documentationLinks();
     expect(docs.api.toString(), 'http://localhost/docs/api');
 
-    ServerSettings current = await settings.get();
-    expect(current.smtp!.encryption, SmtpEncryption.starttls);
+    Map<String, dynamic> raw = await settings.get();
+    expect(raw['smtp'], isA<SmtpConfig>());
+    expect((raw['smtp'] as SmtpConfig).host.toString(), 'mail.example.org');
+
+    ServerSettings current = await settings.getServerSettings();
+    expect(current.smtp!.encryptionType, SmtpEncryption.starttls);
     expect(current.smtp!.hasPassword, true);
     expect(current.providerOrder, MetadataProvider.values);
     expect(current.conversionTtl, 604800);
 
-    ServerSettings updated = await settings.update(scanInterval: 600, smtpConfig: SmtpConfig(host: 'mail.example.org', port: 25));
+    ServerSettings updated = await settings.update(scanInterval: 600, smtpConfig: SmtpConfig(host: Uri.parse('mail.example.org'), port: 25));
     expect(bodies.last['scan_interval'], 600);
     expect(bodies.last['smtp']['password'], SmtpConfig.mask);
+    expect(bodies.last['smtp']['host'], 'mail.example.org');
     expect(updated.scanInterval, 600);
     expect(() => settings.update(), throwsA(isA<NoParameterException>()));
   });
@@ -186,6 +200,23 @@ void main() {
       'url': 'https://kuebiko.example.org',
       'admin': {'email': 'admin@example.com', 'name': 'admin', 'password': 'Test123!'}
     });
+
+    // old signature: setup token as API key of the config
+    await setup(
+        config: config.copyWith(apiKey: setupToken),
+        smtpConfig: SmtpConfig(host: Uri.parse('mail.example.org'), port: 587, username: 'kuebiko', password: 'secret', encryption: 'STARTTLS'),
+        mysqlConfig: MysqlConfig(host: 'db', port: 3306, username: 'u', password: 'p', database: 'kuebiko'),
+        scanInterval: 600,
+        url: Uri.parse('https://kuebiko.example.org'),
+        anilistToken: 'token',
+        adminUsername: 'admin',
+        adminEmail: 'admin@example.com',
+        adminPassword: 'Test123!'
+    );
+    expect(bodies.last['smtp'], {'host': 'mail.example.org', 'port': 587, 'username': 'kuebiko', 'password': 'secret', 'encryption': 'STARTTLS'});
+    expect(bodies.last['scan_interval'], 600);
+    expect(bodies.last['anilist_token'], 'token');
+    expect(bodies.last.containsKey('mysql'), false);
   });
 
   test('library', () async {
@@ -203,7 +234,7 @@ void main() {
     expect(bodies.last, {'library': 1, 'name': 'Novels', 'path': 'lib'});
 
     List<Series> series = await library.series();
-    expect(series.single.genre, ['Horror']);
+    expect(series.single.genres, ['Horror']);
     List<Book> books = await library.books(BookSorting.number, SortingDirection.desc);
     expect(books.single.id, 1);
 
@@ -221,9 +252,13 @@ void main() {
   test('series', () async {
     List<Series> series = await client.getAllSeries();
     Series single = series.single;
-    expect(single.id, 1);
-    expect(single.ageRating, '12');
-    expect(single.type, BookType.lightNovel);
+    expect(single.id, '1');
+    expect(single.ageRating, 12);
+    expect(single.ageRatingText, '12');
+    expect(single.type, 'Light Novel');
+    expect(single.bookType, BookType.lightNovel);
+    expect(single.genre, 'Horror');
+    expect(single.genres, ['Horror']);
     expect(single.locked, ['name', 'number_of_volume']);
 
     single.unlockNumberOfVolumes();
@@ -234,9 +269,10 @@ void main() {
 
     expect((await single.books(BookSorting.name, SortingDirection.asc)).single.id, 1);
 
-    Series created = await client.createSeries(name: 'Dracula', type: BookType.lightNovel);
-    expect(created.id, 2);
-    expect(bodies.last, {'name': 'Dracula', 'type': 'Light Novel', 'locked': []});
+    Series created = await client.createSeries(name: 'Dracula', type: 'Light Novel', genre: 'Horror, Gothic', ageRating: 16);
+    expect(created.id, '2');
+    expect(bodies.last, {'name': 'Dracula', 'genre': ['Horror', 'Gothic'], 'age_rating': '16', 'type': 'Light Novel', 'locked': []});
+    expect((await client.cacheController.seriesCache.getById('1')).name, 'Frankenstein');
     await created.delete();
   });
 

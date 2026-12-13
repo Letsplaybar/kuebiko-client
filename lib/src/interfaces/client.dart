@@ -25,10 +25,13 @@ abstract interface class Client {
     int? numberOfVolumes,
     String? publisher,
     String? language,
-    List<String>? genre,
-    String? ageRating,
-    BookType? type,
-    List<String> locked
+    String? genre,
+    int? ageRating,
+    String? type,
+    List<String> locked,
+    List<String>? genres,
+    String? ageRatingText,
+    BookType? bookType
   });
 
   Future<List<Series>> getAllSeries();
@@ -37,7 +40,11 @@ abstract interface class Client {
 
   Future<ServerStatus> serverStatus();
 
-  Future<DocumentationLinks> docs();
+  /// The URL of the API documentation.
+  Future<Uri> docs();
+
+  /// The links to the manual and the API documentation.
+  Future<DocumentationLinks> documentationLinks();
 
   Settings getSettings();
 

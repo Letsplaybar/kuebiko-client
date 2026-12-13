@@ -52,8 +52,9 @@ class KuebikoClient implements Client {
     }
   }
 
-  /// Creates an API key with the login credentials (e-mail and password) and returns a client using it.
-  static Future<KuebikoClient> login(KuebikoConfig config, String email, String password) async
+  /// Creates an API key with the login credentials and returns a client using it.
+  /// The server expects the e-mail address of the account as [username].
+  static Future<KuebikoClient> login(KuebikoConfig config, String username, String password) async
   {
     KuebikoHttpClient tmpClient = KuebikoHttpClient(config);
     if (await Settings.status(tmpClient) != 'Running') {
@@ -61,7 +62,7 @@ class KuebikoClient implements Client {
     }
 
     Uri loginUri = config.generateApiUri('/api-key');
-    String encodedCredentials = base64.encode(utf8.encode(email + ':' + password));
+    String encodedCredentials = base64.encode(utf8.encode(username + ':' + password));
     Response res = await tmpClient.get(
         loginUri,
         headers: {
@@ -114,10 +115,13 @@ class KuebikoClient implements Client {
     int? numberOfVolumes,
     String? publisher,
     String? language,
-    List<String>? genre,
-    String? ageRating,
-    BookType? type,
-    List<String> locked = const []
+    String? genre,
+    int? ageRating,
+    String? type,
+    List<String> locked = const [],
+    List<String>? genres,
+    String? ageRatingText,
+    BookType? bookType
   }) => KuebikoSeries.create(
     name: name,
     author: author,
@@ -129,6 +133,9 @@ class KuebikoClient implements Client {
     ageRating: ageRating,
     type: type,
     locked: locked,
+    genres: genres,
+    ageRatingText: ageRatingText,
+    bookType: bookType,
     cacheController: _cacheController,
     httpClient: _client,
   );
@@ -142,7 +149,9 @@ class KuebikoClient implements Client {
 
   Future<ServerStatus> serverStatus() => Settings.serverStatus(_client);
 
-  Future<DocumentationLinks> docs() => Settings.docs(_client);
+  Future<Uri> docs() => Settings.docs(_client);
+
+  Future<DocumentationLinks> documentationLinks() => Settings.documentationLinks(_client);
 
   Settings getSettings() => _settings;
 

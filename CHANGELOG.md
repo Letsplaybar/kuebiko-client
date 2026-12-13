@@ -1,4 +1,13 @@
 - 0.1.0: Initial Release 
 - 0.1.1: Fixed double slash bug in url generation
 - 0.1.2: Fixed version bug in the url generation
-- 0.2.0: Adapted to the current Kuebiko API (v1, `?version=0.1`): integer ids, upload returns an import job, conversions/scans/metadata refresh return jobs, new setup (setup token, no MySQL), extended settings, tasks with retry, reviews, book update, series delete, typed exceptions for 409/422
+- 0.2.0: Adapted to the current Kuebiko API (v1, `?version=0.1`) without changing the existing interfaces:
+  - upload: `KuebikoUpload.book` waits for the import job of the server, the job itself is available as `KuebikoUpload.task`; additional hints (`BookHints`) and `autoMerge`
+  - scans, metadata refreshes and `scanAll`/`renewMetadataAll` return the started job (`Task`)
+  - `Book.startConversion`/`conversionStatus` return the full state of a conversion, `Formats.cbz`; `ebz` and `azw3` are deprecated
+  - `setup`: setup token (parameter `setupToken` or the API key of the config), `MysqlConfig` is deprecated and ignored
+  - `Settings.getServerSettings`, more settings in `Settings.update`, SMTP password is kept when it is not sent
+  - tasks with filters and retry, reviews, `Book.update`, `Series.delete`, `User.adminDelete`/`setAnilist`, `KuebikoClient.forgetPassword`, `documentationLinks`
+  - typed exceptions for 409/422 (`ConflictException`, `ValidationException`), `JobFailedException`
+  - `Task.id` is the UUID of the job (String)
+  - fixed: user setters, sort/format parameters, `createFolder` path, binary covers, `getById` with string ids, logout

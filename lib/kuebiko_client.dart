@@ -2,10 +2,16 @@ library kuebiko_client;
 
 import 'dart:async';
 
+import 'src/caches/cache_controller.dart';
+import 'src/interfaces/cache_controller.dart';
+import 'src/interfaces/user.dart';
 import 'src/kuebiko_config.dart';
 import 'src/kuebiko_http_client.dart';
+import 'src/models/mysql_config.dart';
 import 'src/models/server_settings.dart';
 import 'src/models/settings.dart';
+import 'src/models/smtp_config.dart';
+import 'src/models/user.dart';
 export 'src/models/user.dart' show KuebikoUser;
 export 'src/models/book.dart' show KuebikoBook;
 export 'src/kuebiko_config.dart' show KuebikoConfig;
@@ -19,6 +25,8 @@ export 'src/models/task.dart';
 export 'src/models/review.dart';
 export 'src/models/conversion.dart';
 export 'src/models/book_meta.dart' show BookMeta;
+export 'src/models/book_hints.dart' show BookHints;
+export 'src/models/mysql_config.dart' show MysqlConfig;
 export 'src/models/download.dart';
 export 'src/models/client.dart';
 export 'src/models/upload.dart';
@@ -33,6 +41,9 @@ export 'src/interfaces/series.dart';
 export 'src/exception/client_upgrade_needed_exception.dart';
 export 'src/exception/conflict_exception.dart';
 export 'src/exception/file_not_found_exception.dart';
+export 'src/exception/format_not_allowed_exception.dart';
+export 'src/exception/job_failed_exception.dart';
+export 'src/exception/no_smtp_password_exception.dart';
 export 'src/exception/invalid_key_exception.dart';
 export 'src/exception/missing_key_exception.dart';
 export 'src/exception/no_parameter_exception.dart';
@@ -40,31 +51,47 @@ export 'src/exception/server_maintenance_exception.dart';
 export 'src/exception/server_upgrade_needed_exception.dart';
 export 'src/exception/validation_exception.dart';
 
-/// First setup of a server with the token printed by `php artisan init` (or SETUP_TOKEN).
-/// Creates the first administrator and stores the initial [settings]; the database is
-/// configured on the server through the environment. Returns the id of the administrator.
+/// First setup of a server. Needs the token printed by `php artisan init` (or SETUP_TOKEN) as
+/// [setupToken] or as API key of [config]. Creates the first administrator and stores the
+/// settings; the database is configured on the server through its environment, so
+/// [mysqlConfig] is ignored. Returns the id of the administrator.
 Future<int> setup({
   required KuebikoConfig config,
-  required String setupToken,
+  SmtpConfig? smtpConfig,
+  @Deprecated('The server ignores it') MysqlConfig? mysqlConfig,
+  int? scanInterval,
   required Uri url,
+  String? anilistToken,
   required String adminUsername,
   required String adminEmail,
   required String adminPassword,
   String? adminAnilistName,
   String? adminAnilistToken,
+  String? setupToken,
   ServerSettings? settings
 }) async {
   KuebikoHttpClient httpClient = KuebikoHttpClient(config);
+  CacheController cacheController = KuebikoCacheController(httpClient);
+  KuebikoUser adminUser = KuebikoUser(
+      0,
+      adminUsername,
+      adminEmail,
+      [User.roleAdmin],
+      httpClient,
+      cacheController
+  );
   try {
     return await Settings.setup(
         httpClient: httpClient,
-        setupToken: setupToken,
+        smtpConfig: smtpConfig,
+        scanInterval: scanInterval,
         url: url,
-        adminName: adminUsername,
-        adminEmail: adminEmail,
+        anilistToken: anilistToken,
+        adminUser: adminUser,
         adminPassword: adminPassword,
         adminAnilistName: adminAnilistName,
         adminAnilistToken: adminAnilistToken,
+        setupToken: setupToken,
         settings: settings
     );
   } finally {

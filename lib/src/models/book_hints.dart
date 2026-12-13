@@ -2,7 +2,7 @@ import '../interfaces/book.dart';
 
 /// Optional hints for the metadata lookup of an upload (or a review decision).
 /// The server determines the real metadata itself.
-class BookMeta {
+class BookHints {
   final String? name;
   final String? series;
 
@@ -15,7 +15,7 @@ class BookMeta {
   final String? language;
   final BookType? type;
 
-  BookMeta({
+  BookHints({
     this.name,
     this.series,
     this.number,

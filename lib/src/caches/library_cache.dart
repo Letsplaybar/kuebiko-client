@@ -15,9 +15,9 @@ class KuebikoLibraryCache implements LibraryCache {
 
   KuebikoLibraryCache(this._cacheController, this._httpClient);
 
-  Library? _find(int id) {
+  Library? _find(String id) {
     for (Library element in _elements) {
-      if (element.id == id) {
+      if (element.id.toString() == id) {
         return element;
       }
     }
@@ -25,7 +25,7 @@ class KuebikoLibraryCache implements LibraryCache {
   }
 
   /// Throws a FileNotFoundException if the server does not know the library.
-  Future<Library> getById(int id) async {
+  Future<Library> getById(String id) async {
     Library? library = _find(id);
     if (library == null) {
       await update();
@@ -37,7 +37,7 @@ class KuebikoLibraryCache implements LibraryCache {
     return library;
   }
 
-  List<Library> getAll() => List.unmodifiable(_elements);
+  List<Library> getAll() => List.of(_elements);
 
   Future<void> update() async {
     _elements = await KuebikoLibrary.getAll(_cacheController, this._httpClient);

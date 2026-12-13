@@ -208,14 +208,14 @@ class KuebikoHttpClient {
   }
 
   Future<Response> uploadWithProgress(
-    Uri url,
+    String url,
     FormData formData, {
     Map<String, String>? headers,
     required void Function(int sent, int total) onSendProgress,
   }) async {
     try {
       return await _dio.post(
-        url.toString(),
+        url,
         data: formData,
         options: Options(headers: headers),
         onSendProgress: onSendProgress,
