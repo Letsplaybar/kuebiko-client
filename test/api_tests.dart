@@ -299,8 +299,16 @@ void main() {
 
     expect((await single.books(BookSorting.name, SortingDirection.asc)).single.id, 1);
 
+    // the cover of the first volume (#24)
+    expect(single.hasCover, isTrue);
+    expect(await single.cover(maxWidth: 200), File('test/assets/pg84.cover.medium.jpg').readAsBytesSync());
+    expect(requests.last.url.path, endsWith('/series/1/cover'));
+    expect(requests.last.url.queryParameters['max-width'], '200');
+
     Series created = await client.createSeries(name: 'Dracula', type: 'Light Novel', genre: 'Horror, Gothic', ageRating: 16);
     expect(created.id, '2');
+    expect(created.hasCover, isFalse);
+    expect(await created.cover(), isNull);
     expect(bodies.last, {'name': 'Dracula', 'genre': ['Horror', 'Gothic'], 'age_rating': '16', 'type': 'Light Novel', 'locked': []});
     expect((await client.cacheController.seriesCache.getById('1')).name, 'Frankenstein');
     await created.delete();

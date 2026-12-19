@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import '../interfaces/book.dart';
 
 abstract interface class Series {
@@ -62,6 +64,12 @@ abstract interface class Series {
   Future<void> delete();
 
   Future<List<Book>> books(BookSorting sorting, SortingDirection direction);
+
+  /// Whether one of the volumes has a cover; the series then shows the one of its first volume.
+  bool get hasCover;
+
+  /// The cover of volume 1, else of the lowest number with a cover; `null` without one.
+  Future<Uint8List?> cover({int? maxWidth, int? maxHeight});
 
   Series unlockName();
 

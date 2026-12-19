@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 
 import '../interfaces/book.dart';
@@ -86,9 +88,22 @@ class KuebikoSeries implements Series {
       (stringList(json['locked']) ?? []).map((field) => field == 'number_of_volumes' ? _fieldNumberOfVolumes : field).toList(),
       cacheController,
       httpClient
-  );
+  )..hasCover = json['cover'] == true;
 
   int get _serverId => toInt(_id)!;
+
+  @override
+  bool hasCover = false;
+
+  @override
+  Future<Uint8List?> cover({int? maxWidth, int? maxHeight}) async {
+    if (!hasCover) return null;
+    Uri uri = _httpClient.config.generateApiUri(
+        '/series/$_serverId/cover',
+        queryParameters: {'max-width': maxWidth, 'max-hight': maxHeight}
+    );
+    return _httpClient.getBytes(uri, headers: {'Accept': 'image/*'});
+  }
 
   static Future<List<Series>> getAll(CacheController cacheController, KuebikoHttpClient httpClient) async {
     Uri uri = httpClient.config.generateApiUri('/series');

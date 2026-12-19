@@ -92,7 +92,8 @@ const Map<String, dynamic> series = {
   'genre': ['Horror'],
   'age_rating': '12',
   'type': 'Light Novel',
-  'locked': ['name', 'number_of_volume']
+  'locked': ['name', 'number_of_volume'],
+  'cover': true
 };
 
 const List<Map<String, dynamic>> bookList = [
@@ -161,6 +162,9 @@ Router registerRoutes() {
   // books
   app.get('/v1/books', (Request r) => json({'books': bookList}));
   app.get('/v1/library/<library>/books', (Request r, String library) => json({'books': bookList}));
+  app.get('/v1/series/<series>/cover', (Request r, String series) => Response.ok(
+      File('test/assets/pg84.cover.medium.jpg').readAsBytesSync(),
+      headers: {'content-type': 'image/jpeg'}));
   app.get('/v1/series/<series>/books', (Request r, String series) => json({'books': bookList}));
   app.get('/v1/unread', (Request r) => json({'books': [{'id': 1, 'library': 1, 'name': 'Frankenstein'}]}));
   app.get('/v1/reading', (Request r) => json({'books': []}));
