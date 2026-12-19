@@ -162,6 +162,14 @@ Router registerRoutes() {
   // books
   app.get('/v1/books', (Request r) => json({'books': bookList}));
   app.get('/v1/library/<library>/books', (Request r, String library) => json({'books': bookList}));
+  app.get('/v1/series/<id>', (Request r, String id) => json({'series': {
+    ...series,
+    'library': {'id': 1, 'name': 'Bücher'}, 'volumes': 1, 'anilist_locked': false,
+    'anilist': {'id': 21, 'url': 'https://anilist.co/manga/21', 'status': 'FINISHED', 'average_score': 77},
+    'staff': [{'id': 7, 'anilist_id': 1, 'name': 'Mary Shelley', 'native_name': null, 'role': 'Story', 'image': '/v1/anilist/people/7/image', 'url': 'https://anilist.co/staff/1'}],
+    'characters': [{'id': 3, 'anilist_id': 10, 'name': 'Victor', 'native_name': null, 'role': 'MAIN', 'image': null, 'url': 'u'}],
+  }}));
+  app.get('/v1/anilist/people/<person>/image', (Request r, String person) => Response.ok([1, 2, 3], headers: {'content-type': 'image/webp'}));
   app.get('/v1/series/<series>/cover', (Request r, String series) => Response.ok(
       File('test/assets/pg84.cover.medium.jpg').readAsBytesSync(),
       headers: {'content-type': 'image/jpeg'}));

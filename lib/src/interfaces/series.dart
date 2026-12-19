@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import '../interfaces/book.dart';
+import '../models/series_details.dart';
 
 abstract interface class Series {
 
@@ -70,6 +71,9 @@ abstract interface class Series {
 
   /// The cover of volume 1, else of the lowest number with a cover; `null` without one.
   Future<Uint8List?> cover({int? maxWidth, int? maxHeight});
+
+  /// AniList data of the series page (#26); null where a server does not have them.
+  Future<SeriesDetails?> details();
 
   Series unlockName();
 

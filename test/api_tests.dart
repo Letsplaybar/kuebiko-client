@@ -299,6 +299,15 @@ void main() {
 
     expect((await single.books(BookSorting.name, SortingDirection.asc)).single.id, 1);
 
+    // the head of the series page (#26)
+    SeriesDetails details = (await single.details())!;
+    expect((details.volumes, details.libraryName, details.anilist!.averageScore), (1, 'Bücher', 77));
+    expect(details.staff.single.name, 'Mary Shelley');
+    expect(await details.staff.single.image(maxWidth: 100), [1, 2, 3]);
+    expect(requests.last.url.path, endsWith('/anilist/people/7/image'));
+    expect(details.characters.single.hasImage, isFalse);
+    expect(await details.characters.single.image(), isNull);
+
     // the cover of the first volume (#24)
     expect(single.hasCover, isTrue);
     expect(await single.cover(maxWidth: 200), File('test/assets/pg84.cover.medium.jpg').readAsBytesSync());

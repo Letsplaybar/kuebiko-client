@@ -8,6 +8,7 @@ import '../interfaces/series.dart';
 import '../json.dart';
 import '../kuebiko_http_client.dart';
 import 'book.dart';
+import 'series_details.dart';
 
 class KuebikoSeries implements Series {
   /// Lock field names of the API ("locked").
@@ -94,6 +95,13 @@ class KuebikoSeries implements Series {
 
   @override
   bool hasCover = false;
+
+  @override
+  Future<SeriesDetails?> details() async {
+    Uri uri = _httpClient.config.generateApiUri('/series/$_serverId');
+    Response res = await _httpClient.get(uri);
+    return SeriesDetails.fromJson(jsonBody(res)['series'] as Map, _httpClient);
+  }
 
   @override
   Future<Uint8List?> cover({int? maxWidth, int? maxHeight}) async {

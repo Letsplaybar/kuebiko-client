@@ -18,6 +18,7 @@ export 'src/models/book.dart' show KuebikoBook;
 export 'src/kuebiko_config.dart' show KuebikoConfig;
 export 'src/models/library.dart' show KuebikoLibrary;
 export 'src/models/series.dart' show KuebikoSeries;
+export 'src/models/series_details.dart';
 export 'src/models/settings.dart' show Settings, ServerStatus, DocumentationLinks;
 export 'src/models/server_settings.dart';
 export 'src/models/smtp_config.dart';
