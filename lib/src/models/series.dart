@@ -333,6 +333,9 @@ class KuebikoSeries implements Series {
   List<String> get locked => List.unmodifiable(_locked);
 
   @override
+  set locked(List<String> fields) => _locked = List.of(fields);
+
+  @override
   set name(String name) {
     this._name = name;
     this.lockName();

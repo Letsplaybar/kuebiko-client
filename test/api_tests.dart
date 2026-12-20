@@ -332,6 +332,10 @@ void main() {
     await single.update();
     expect(bodies.last['locked'], ['name', 'publisher']);
     expect(bodies.last.containsKey('description'), false);
+    // exactly the locks chosen in a dialog (#43)
+    single.locked = ['author'];
+    await single.update();
+    expect(bodies.last['locked'], ['author']);
 
     expect((await single.books(BookSorting.name, SortingDirection.asc)).single.id, 1);
 

@@ -33,6 +33,9 @@ abstract interface class Series {
   /// Fields the metadata worker must not overwrite.
   List<String> get locked;
 
+  /// Exactly these fields locked, saved with [update] (#43). The setters of the fields lock theirs, too.
+  set locked(List<String> fields);
+
   void set name(String name);
 
   void set author(String? author);
