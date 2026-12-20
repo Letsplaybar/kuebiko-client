@@ -48,6 +48,12 @@ class ServerSettings {
   final SmtpConfig? smtp;
   final String? anilistToken;
   final String? googleBooksKey;
+
+  /// Optional token for aniSearch (#34), stored encrypted; comes back masked.
+  final String? anisearchToken;
+
+  /// aniSearch refused [anisearchToken]; the worker asks without it until a new one is set. Read only.
+  final bool? anisearchTokenInvalid;
   final List<MetadataProvider>? providerOrder;
 
   /// The sources of series details in use; an empty list switches all off.
@@ -71,6 +77,8 @@ class ServerSettings {
     this.smtp,
     this.anilistToken,
     this.googleBooksKey,
+    this.anisearchToken,
+    this.anisearchTokenInvalid,
     this.providerOrder,
     this.seriesSources,
     this.matchThreshold,
@@ -85,6 +93,8 @@ class ServerSettings {
       smtp: json['smtp'] is Map ? SmtpConfig.fromJson(json['smtp']) : null,
       anilistToken: json['anilist_token'],
       googleBooksKey: json['google_books_key'],
+      anisearchToken: json['anisearch_token'],
+      anisearchTokenInvalid: json['anisearch_token_invalid'] is bool ? json['anisearch_token_invalid'] : null,
       providerOrder: json['provider_order'] is List
           ? (json['provider_order'] as List).map(MetadataProvider.fromValue).whereType<MetadataProvider>().toList()
           : null,
@@ -104,6 +114,7 @@ class ServerSettings {
     'smtp': smtp?.toJson(),
     'anilist_token': anilistToken,
     'google_books_key': googleBooksKey,
+    'anisearch_token': anisearchToken,
     'provider_order': providerOrder?.map((provider) => provider.value).toList(),
     'series_sources': seriesSources?.map((source) => source.value).toList(),
     'match_threshold': matchThreshold,

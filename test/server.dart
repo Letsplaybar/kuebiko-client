@@ -322,6 +322,8 @@ Router registerRoutes() {
     'smtp': {'host': 'mail.example.org', 'port': 587, 'username': 'kuebiko', 'password': '********', 'encryption': 'STARTTLS', 'from_address': null, 'from_name': null},
     'anilist_token': null,
     'google_books_key': '********',
+    'anisearch_token': '********',
+    'anisearch_token_invalid': true,
     'provider_order': ['anilist', 'google_books', 'openlibrary'],
     'series_sources': ['mangabaka', 'anisearch'],
     'match_threshold': 0.85,

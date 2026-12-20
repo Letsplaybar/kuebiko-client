@@ -194,6 +194,7 @@ void main() {
     expect(current.smtp!.hasPassword, true);
     expect(current.providerOrder, MetadataProvider.values);
     expect(current.seriesSources, [SeriesSource.mangabaka, SeriesSource.anisearch]);
+    expect((current.anisearchToken, current.anisearchTokenInvalid), (SmtpConfig.mask, true));
     expect(current.conversionTtl, 604800);
 
     ServerSettings updated = await settings.update(scanInterval: 600, smtpConfig: SmtpConfig(host: Uri.parse('mail.example.org'), port: 25));
@@ -202,8 +203,10 @@ void main() {
     expect(bodies.last['smtp']['host'], 'mail.example.org');
     expect(updated.scanInterval, 600);
     expect(() => settings.update(), throwsA(isA<NoParameterException>()));
-    await settings.update(seriesSources: []);
+    await settings.update(seriesSources: [], anisearchToken: 'neu');
     expect(bodies.last['series_sources'], isEmpty);
+    expect(bodies.last['anisearch_token'], 'neu');
+    expect(bodies.last.containsKey('anisearch_token_invalid'), isFalse, reason: 'read only');
   });
 
   test('setup', () async {
