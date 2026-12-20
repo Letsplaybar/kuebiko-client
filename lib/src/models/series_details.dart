@@ -3,13 +3,17 @@ import 'dart:typed_data';
 import '../json.dart';
 import '../kuebiko_http_client.dart';
 
-/// The head of a series page (#26): data from AniList, if the server has it.
+/// The head of a series page (#26): data from AniList, MangaBaka (#50) and aniSearch (#34), if the server has it.
 class SeriesDetails {
   SeriesDetails({
     required this.volumes,
     required this.libraryName,
     required this.anilist,
     required this.anilistLocked,
+    this.mangabaka,
+    this.mangabakaLocked = false,
+    this.anisearch,
+    this.anisearchLocked = false,
     required this.staff,
     required this.characters,
   });
@@ -21,19 +25,35 @@ class SeriesDetails {
 
   /// The AniList id was set by an admin.
   final bool anilistLocked;
+  final MangaBakaInfo? mangabaka;
+
+  /// The MangaBaka id was set by an admin.
+  final bool mangabakaLocked;
+  final AniSearchInfo? anisearch;
+
+  /// The aniSearch id was set by an admin.
+  final bool anisearchLocked;
+
+  /// From AniList; without those from aniSearch, else the names MangaBaka knows (see [SeriesPerson.source]).
   final List<SeriesPerson> staff;
+
+  /// From AniList; without those from aniSearch.
   final List<SeriesPerson> characters;
 
   factory SeriesDetails.fromJson(Map json, KuebikoHttpClient httpClient) {
     List<SeriesPerson> people(Object? list) => [
       for (final entry in (list as List? ?? const [])) SeriesPerson.fromJson(entry as Map, httpClient),
     ];
-    final anilist = json['anilist'];
+    final anilist = json['anilist'], mangabaka = json['mangabaka'], anisearch = json['anisearch'];
     return SeriesDetails(
       volumes: toInt(json['volumes']) ?? 0,
       libraryName: (json['library'] as Map?)?['name']?.toString(),
       anilist: anilist is Map ? AniListInfo.fromJson(anilist) : null,
       anilistLocked: json['anilist_locked'] == true,
+      mangabaka: mangabaka is Map ? MangaBakaInfo.fromJson(mangabaka) : null,
+      mangabakaLocked: json['mangabaka_locked'] == true,
+      anisearch: anisearch is Map ? AniSearchInfo.fromJson(anisearch) : null,
+      anisearchLocked: json['anisearch_locked'] == true,
       staff: people(json['staff']),
       characters: people(json['characters']),
     );
@@ -60,39 +80,104 @@ class AniListInfo {
   );
 }
 
+/// The entry of a series at MangaBaka (#50).
+class MangaBakaInfo {
+  MangaBakaInfo({required this.id, this.url, this.status, this.rating});
+
+  final int id;
+  final String? url;
+
+  /// releasing, completed, hiatus, cancelled, upcoming, unknown
+  final String? status;
+
+  /// 0 to 100.
+  final int? rating;
+
+  factory MangaBakaInfo.fromJson(Map json) => MangaBakaInfo(
+    id: toInt(json['id']) ?? 0,
+    url: json['url']?.toString(),
+    status: json['status']?.toString(),
+    rating: toInt(json['rating']),
+  );
+}
+
+/// The entry of a series at aniSearch (#34).
+class AniSearchInfo {
+  AniSearchInfo({required this.id, this.url, this.status, this.score, this.rank, this.synopsis, this.synopsisSource, this.synopsisLanguage});
+
+  final int id;
+
+  /// The entry at aniSearch. A [synopsis] with [synopsisSource] `anisearch` may only be shown with this link.
+  final String? url;
+
+  /// In German, as aniSearch writes it.
+  final String? status;
+
+  /// 0 to 100.
+  final int? score;
+  final int? rank;
+
+  /// German if there is one, else English.
+  final String? synopsis;
+
+  /// `anisearch` or `blurb` (the publisher's text).
+  final String? synopsisSource;
+  final String? synopsisLanguage;
+
+  factory AniSearchInfo.fromJson(Map json) {
+    final synopsis = json['synopsis'];
+    return AniSearchInfo(
+      id: toInt(json['id']) ?? 0,
+      url: json['url']?.toString(),
+      status: json['status']?.toString(),
+      score: toInt(json['score']),
+      rank: toInt(json['rank']),
+      synopsis: synopsis is Map ? synopsis['text']?.toString() : null,
+      synopsisSource: synopsis is Map ? synopsis['source']?.toString() : null,
+      synopsisLanguage: synopsis is Map ? synopsis['language']?.toString() : null,
+    );
+  }
+}
+
 /// A writer, artist or character of a series.
 class SeriesPerson {
   SeriesPerson({
-    required this.anilistId,
+    this.anilistId,
     required this.name,
     this.nativeName,
     required this.role,
-    required this.url,
+    this.url,
+    this.source = 'anilist',
     String? image,
     KuebikoHttpClient? httpClient,
   }) : _image = image,
        _httpClient = httpClient;
 
-  final int anilistId;
+  /// Null for people MangaBaka names.
+  final int? anilistId;
   final String name;
   final String? nativeName;
 
   /// Staff: "Story", "Art", "Story & Art"; characters: MAIN or SUPPORTING.
   final String role;
 
-  /// The page at AniList.
-  final String url;
+  /// The page at AniList or aniSearch, or of the series at MangaBaka.
+  final String? url;
+
+  /// `anilist`, `anisearch` or `mangabaka`.
+  final String source;
   final String? _image;
   final KuebikoHttpClient? _httpClient;
 
   bool get hasImage => _image != null;
 
   factory SeriesPerson.fromJson(Map json, KuebikoHttpClient httpClient) => SeriesPerson(
-    anilistId: toInt(json['anilist_id']) ?? 0,
+    anilistId: toInt(json['anilist_id']),
     name: json['name']?.toString() ?? '',
     nativeName: json['native_name']?.toString(),
     role: json['role']?.toString() ?? '',
-    url: json['url']?.toString() ?? '',
+    url: json['url']?.toString(),
+    source: json['source']?.toString() ?? 'anilist',
     image: json['image']?.toString(),
     httpClient: httpClient,
   );
@@ -107,7 +192,8 @@ class SeriesPerson {
   }
 }
 
-/// Suggestions of a series page (#27): series on this server and AniList titles that are not here.
+/// Suggestions of a series page (#27): series on this server and titles from AniList and MangaBaka (#50) that are
+/// not here.
 class SeriesSuggestions {
   SeriesSuggestions({required this.here, required this.elsewhere});
 
@@ -131,7 +217,7 @@ class SuggestedSeries {
   final String? libraryName;
   final bool hasCover;
 
-  /// `anilist` (recommended there) or `genres` (shared genres, author, type).
+  /// `anilist` or `mangabaka` (recommended there) or `genres` (shared genres, author, type).
   final String reason;
 
   factory SuggestedSeries.fromJson(Map json) => SuggestedSeries(
@@ -144,26 +230,45 @@ class SuggestedSeries {
   );
 }
 
-/// A title AniList recommends that is not on this server.
+/// A title AniList or MangaBaka recommends that is not on this server.
 class AniListTitle {
-  AniListTitle({required this.anilistId, required this.title, this.format, required this.url, String? image, KuebikoHttpClient? httpClient})
-    : _image = image,
-      _httpClient = httpClient;
+  AniListTitle({
+    this.anilistId,
+    this.mangabakaId,
+    required this.title,
+    this.format,
+    this.rating,
+    required this.url,
+    this.source = 'anilist',
+    String? image,
+    KuebikoHttpClient? httpClient,
+  }) : _image = image,
+       _httpClient = httpClient;
 
-  final int anilistId;
+  final int? anilistId;
+  final int? mangabakaId;
   final String title;
   final String? format;
+
+  /// AniList: votes for the recommendation; MangaBaka: rating of the series, 0 to 100.
+  final int? rating;
   final String url;
+
+  /// `anilist` or `mangabaka`: who recommends it and where [url] leads.
+  final String source;
   final String? _image;
   final KuebikoHttpClient? _httpClient;
 
   bool get hasImage => _image != null;
 
   factory AniListTitle.fromJson(Map json, KuebikoHttpClient httpClient) => AniListTitle(
-    anilistId: toInt(json['anilist_id']) ?? 0,
+    anilistId: toInt(json['anilist_id']),
+    mangabakaId: toInt(json['mangabaka_id']),
     title: json['title']?.toString() ?? '',
     format: json['format']?.toString(),
+    rating: toInt(json['rating']),
     url: json['url']?.toString() ?? '',
+    source: json['source']?.toString() ?? 'anilist',
     image: json['image']?.toString(),
     httpClient: httpClient,
   );

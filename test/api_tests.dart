@@ -193,6 +193,7 @@ void main() {
     expect(current.smtp!.encryptionType, SmtpEncryption.starttls);
     expect(current.smtp!.hasPassword, true);
     expect(current.providerOrder, MetadataProvider.values);
+    expect(current.seriesSources, [SeriesSource.mangabaka, SeriesSource.anisearch]);
     expect(current.conversionTtl, 604800);
 
     ServerSettings updated = await settings.update(scanInterval: 600, smtpConfig: SmtpConfig(host: Uri.parse('mail.example.org'), port: 25));
@@ -201,6 +202,8 @@ void main() {
     expect(bodies.last['smtp']['host'], 'mail.example.org');
     expect(updated.scanInterval, 600);
     expect(() => settings.update(), throwsA(isA<NoParameterException>()));
+    await settings.update(seriesSources: []);
+    expect(bodies.last['series_sources'], isEmpty);
   });
 
   test('setup', () async {
@@ -305,6 +308,10 @@ void main() {
     SeriesDetails details = (await single.details())!;
     expect((details.volumes, details.libraryName, details.anilist!.averageScore), (1, 'Bücher', 77));
     expect(details.staff.single.name, 'Mary Shelley');
+    expect((details.mangabaka!.id, details.mangabaka!.rating, details.mangabakaLocked), (377, 80, true));
+    expect((details.staff.single.anilistId, details.staff.single.source), (1, 'anilist'));
+    expect((details.anisearch!.score, details.anisearch!.synopsisSource, details.anisearchLocked), (81, 'anisearch', false));
+    expect(details.anisearch!.synopsis, 'Ein Wissenschaftler …');
     expect(await details.staff.single.image(maxWidth: 100), [1, 2, 3]);
     expect(requests.last.url.path, endsWith('/anilist/people/7/image'));
     expect(details.characters.single.hasImage, isFalse);
@@ -313,7 +320,9 @@ void main() {
     // suggestions (#27)
     SeriesSuggestions suggestions = (await single.suggestions())!;
     expect((suggestions.here.single.name, suggestions.here.single.libraryName, suggestions.here.single.reason), ('Dracula', 'Bücher', 'genres'));
-    expect((suggestions.elsewhere.single.title, suggestions.elsewhere.single.hasImage), ('Carmilla', false));
+    expect((suggestions.elsewhere.first.title, suggestions.elsewhere.first.hasImage), ('Carmilla', false));
+    final varney = suggestions.elsewhere.last;
+    expect((varney.source, varney.anilistId, varney.mangabakaId, varney.rating, varney.hasImage), ('mangabaka', null, 55, null, true));
 
     // the cover of the first volume (#24)
     expect(single.hasCover, isTrue);

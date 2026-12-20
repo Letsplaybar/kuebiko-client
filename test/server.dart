@@ -166,12 +166,18 @@ Router registerRoutes() {
     ...series,
     'library': {'id': 1, 'name': 'Bücher'}, 'volumes': 1, 'anilist_locked': false,
     'anilist': {'id': 21, 'url': 'https://anilist.co/manga/21', 'status': 'FINISHED', 'average_score': 77},
+    'mangabaka': {'id': 377, 'url': 'https://mangabaka.org/manga/377', 'status': 'completed', 'rating': 80}, 'mangabaka_locked': true,
+    'anisearch': {'id': 724, 'url': 'https://www.anisearch.com/manga/724', 'status': 'Abgeschlossen', 'score': 81, 'rank': 300,
+      'synopsis': {'text': 'Ein Wissenschaftler …', 'source': 'anisearch', 'language': 'de'}}, 'anisearch_locked': false,
     'staff': [{'id': 7, 'anilist_id': 1, 'name': 'Mary Shelley', 'native_name': null, 'role': 'Story', 'image': '/v1/anilist/people/7/image', 'url': 'https://anilist.co/staff/1'}],
     'characters': [{'id': 3, 'anilist_id': 10, 'name': 'Victor', 'native_name': null, 'role': 'MAIN', 'image': null, 'url': 'u'}],
   }}));
   app.get('/v1/series/<id>/recommendations', (Request r, String id) => json({
     'series': [{'id': 4, 'name': 'Dracula', 'library': {'id': 1, 'name': 'Bücher'}, 'cover': true, 'reason': 'genres'}],
-    'elsewhere': [{'anilist_id': 40, 'title': 'Carmilla', 'format': 'NOVEL', 'rating': 3, 'image': null, 'url': 'https://anilist.co/manga/40'}],
+    'elsewhere': [
+      {'anilist_id': 40, 'mangabaka_id': null, 'title': 'Carmilla', 'format': 'NOVEL', 'rating': 3, 'image': null, 'url': 'https://anilist.co/manga/40', 'source': 'anilist'},
+      {'anilist_id': null, 'mangabaka_id': 55, 'title': 'Varney', 'format': 'novel', 'rating': null, 'image': '/v1/mangabaka/recommendations/2/image', 'url': 'https://mangabaka.org/manga/55', 'source': 'mangabaka'},
+    ],
   }));
   app.get('/v1/anilist/people/<person>/image', (Request r, String person) => Response.ok([1, 2, 3], headers: {'content-type': 'image/webp'}));
   app.get('/v1/series/<series>/cover', (Request r, String series) => Response.ok(
@@ -317,6 +323,7 @@ Router registerRoutes() {
     'anilist_token': null,
     'google_books_key': '********',
     'provider_order': ['anilist', 'google_books', 'openlibrary'],
+    'series_sources': ['mangabaka', 'anisearch'],
     'match_threshold': 0.85,
     'metadata_review': true,
     'keep_original': true,

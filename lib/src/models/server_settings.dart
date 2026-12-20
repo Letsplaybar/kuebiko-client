@@ -20,6 +20,25 @@ enum MetadataProvider {
   }
 }
 
+/// Sources of series details besides AniList that the worker loads in the background (#50, #34).
+enum SeriesSource {
+  mangabaka('mangabaka'),
+  anisearch('anisearch');
+
+  final String value;
+
+  const SeriesSource(this.value);
+
+  static SeriesSource? fromValue(dynamic value) {
+    for (SeriesSource source in SeriesSource.values) {
+      if (source.value == value) {
+        return source;
+      }
+    }
+    return null;
+  }
+}
+
 /// Server settings (`GET/POST /v1/settings`). Secrets are returned masked ([SmtpConfig.mask]).
 class ServerSettings {
   final Uri? url;
@@ -30,6 +49,9 @@ class ServerSettings {
   final String? anilistToken;
   final String? googleBooksKey;
   final List<MetadataProvider>? providerOrder;
+
+  /// The sources of series details in use; an empty list switches all off.
+  final List<SeriesSource>? seriesSources;
 
   /// 0.5 - 1: minimum score for an automatic metadata match.
   final double? matchThreshold;
@@ -50,6 +72,7 @@ class ServerSettings {
     this.anilistToken,
     this.googleBooksKey,
     this.providerOrder,
+    this.seriesSources,
     this.matchThreshold,
     this.metadataReview,
     this.keepOriginal,
@@ -65,6 +88,9 @@ class ServerSettings {
       providerOrder: json['provider_order'] is List
           ? (json['provider_order'] as List).map(MetadataProvider.fromValue).whereType<MetadataProvider>().toList()
           : null,
+      seriesSources: json['series_sources'] is List
+          ? (json['series_sources'] as List).map(SeriesSource.fromValue).whereType<SeriesSource>().toList()
+          : null,
       matchThreshold: toNum(json['match_threshold'])?.toDouble(),
       metadataReview: json['metadata_review'] is bool ? json['metadata_review'] : null,
       keepOriginal: json['keep_original'] is bool ? json['keep_original'] : null,
@@ -79,6 +105,7 @@ class ServerSettings {
     'anilist_token': anilistToken,
     'google_books_key': googleBooksKey,
     'provider_order': providerOrder?.map((provider) => provider.value).toList(),
+    'series_sources': seriesSources?.map((source) => source.value).toList(),
     'match_threshold': matchThreshold,
     'metadata_review': metadataReview,
     'keep_original': keepOriginal,
