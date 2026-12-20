@@ -75,6 +75,9 @@ abstract interface class Series {
   /// AniList data of the series page (#26); null where a server does not have them.
   Future<SeriesDetails?> details();
 
+  /// Similar series on this server and AniList titles that are not here (#27); null where not offered.
+  Future<SeriesSuggestions?> suggestions();
+
   Series unlockName();
 
   Series unlockAuthor();

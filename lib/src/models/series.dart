@@ -97,6 +97,13 @@ class KuebikoSeries implements Series {
   bool hasCover = false;
 
   @override
+  Future<SeriesSuggestions?> suggestions() async {
+    Uri uri = _httpClient.config.generateApiUri('/series/$_serverId/recommendations');
+    Response res = await _httpClient.get(uri);
+    return SeriesSuggestions.fromJson(jsonBody(res), _httpClient);
+  }
+
+  @override
   Future<SeriesDetails?> details() async {
     Uri uri = _httpClient.config.generateApiUri('/series/$_serverId');
     Response res = await _httpClient.get(uri);

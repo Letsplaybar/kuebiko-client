@@ -308,6 +308,11 @@ void main() {
     expect(details.characters.single.hasImage, isFalse);
     expect(await details.characters.single.image(), isNull);
 
+    // suggestions (#27)
+    SeriesSuggestions suggestions = (await single.suggestions())!;
+    expect((suggestions.here.single.name, suggestions.here.single.libraryName, suggestions.here.single.reason), ('Dracula', 'Bücher', 'genres'));
+    expect((suggestions.elsewhere.single.title, suggestions.elsewhere.single.hasImage), ('Carmilla', false));
+
     // the cover of the first volume (#24)
     expect(single.hasCover, isTrue);
     expect(await single.cover(maxWidth: 200), File('test/assets/pg84.cover.medium.jpg').readAsBytesSync());

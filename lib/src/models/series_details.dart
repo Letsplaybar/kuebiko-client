@@ -106,3 +106,72 @@ class SeriesPerson {
     return client.getBytes(uri, headers: {'Accept': 'image/*'});
   }
 }
+
+/// Suggestions of a series page (#27): series on this server and AniList titles that are not here.
+class SeriesSuggestions {
+  SeriesSuggestions({required this.here, required this.elsewhere});
+
+  final List<SuggestedSeries> here;
+  final List<AniListTitle> elsewhere;
+
+  factory SeriesSuggestions.fromJson(Map json, KuebikoHttpClient httpClient) => SeriesSuggestions(
+    here: [for (final entry in (json['series'] as List? ?? const [])) SuggestedSeries.fromJson(entry as Map)],
+    elsewhere: [
+      for (final entry in (json['elsewhere'] as List? ?? const [])) AniListTitle.fromJson(entry as Map, httpClient),
+    ],
+  );
+}
+
+class SuggestedSeries {
+  SuggestedSeries({required this.id, required this.name, this.libraryId, this.libraryName, required this.hasCover, required this.reason});
+
+  final String id;
+  final String name;
+  final int? libraryId;
+  final String? libraryName;
+  final bool hasCover;
+
+  /// `anilist` (recommended there) or `genres` (shared genres, author, type).
+  final String reason;
+
+  factory SuggestedSeries.fromJson(Map json) => SuggestedSeries(
+    id: json['id'].toString(),
+    name: json['name']?.toString() ?? '',
+    libraryId: toInt((json['library'] as Map?)?['id']),
+    libraryName: (json['library'] as Map?)?['name']?.toString(),
+    hasCover: json['cover'] == true,
+    reason: json['reason']?.toString() ?? '',
+  );
+}
+
+/// A title AniList recommends that is not on this server.
+class AniListTitle {
+  AniListTitle({required this.anilistId, required this.title, this.format, required this.url, String? image, KuebikoHttpClient? httpClient})
+    : _image = image,
+      _httpClient = httpClient;
+
+  final int anilistId;
+  final String title;
+  final String? format;
+  final String url;
+  final String? _image;
+  final KuebikoHttpClient? _httpClient;
+
+  bool get hasImage => _image != null;
+
+  factory AniListTitle.fromJson(Map json, KuebikoHttpClient httpClient) => AniListTitle(
+    anilistId: toInt(json['anilist_id']) ?? 0,
+    title: json['title']?.toString() ?? '',
+    format: json['format']?.toString(),
+    url: json['url']?.toString() ?? '',
+    image: json['image']?.toString(),
+    httpClient: httpClient,
+  );
+
+  Future<Uint8List?> image({int? maxWidth}) async {
+    final image = _image, client = _httpClient;
+    if (image == null || client == null) return null;
+    Uri uri = client.config.generateApiUri(image.replaceFirst(RegExp(r'^/v1'), ''), queryParameters: {'max-width': maxWidth});
+    return client.getBytes(uri, headers: {'Accept': 'image/*'});
+  }
+}

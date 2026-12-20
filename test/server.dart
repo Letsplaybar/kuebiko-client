@@ -169,6 +169,10 @@ Router registerRoutes() {
     'staff': [{'id': 7, 'anilist_id': 1, 'name': 'Mary Shelley', 'native_name': null, 'role': 'Story', 'image': '/v1/anilist/people/7/image', 'url': 'https://anilist.co/staff/1'}],
     'characters': [{'id': 3, 'anilist_id': 10, 'name': 'Victor', 'native_name': null, 'role': 'MAIN', 'image': null, 'url': 'u'}],
   }}));
+  app.get('/v1/series/<id>/recommendations', (Request r, String id) => json({
+    'series': [{'id': 4, 'name': 'Dracula', 'library': {'id': 1, 'name': 'Bücher'}, 'cover': true, 'reason': 'genres'}],
+    'elsewhere': [{'anilist_id': 40, 'title': 'Carmilla', 'format': 'NOVEL', 'rating': 3, 'image': null, 'url': 'https://anilist.co/manga/40'}],
+  }));
   app.get('/v1/anilist/people/<person>/image', (Request r, String person) => Response.ok([1, 2, 3], headers: {'content-type': 'image/webp'}));
   app.get('/v1/series/<series>/cover', (Request r, String series) => Response.ok(
       File('test/assets/pg84.cover.medium.jpg').readAsBytesSync(),
