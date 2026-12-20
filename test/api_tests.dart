@@ -193,7 +193,8 @@ void main() {
     expect(current.smtp!.encryptionType, SmtpEncryption.starttls);
     expect(current.smtp!.hasPassword, true);
     expect(current.providerOrder, MetadataProvider.values);
-    expect(current.seriesSources, [SeriesSource.mangabaka, SeriesSource.anisearch]);
+    // in their order (#64)
+    expect(current.seriesSources, [SeriesSource.anisearch, SeriesSource.anilist, SeriesSource.mangabaka]);
     expect((current.anisearchToken, current.anisearchTokenInvalid), (SmtpConfig.mask, true));
     expect(current.conversionTtl, 604800);
 
@@ -325,6 +326,7 @@ void main() {
     expect((details.volumes, details.libraryName, details.anilist!.averageScore), (1, 'Bücher', 77));
     expect(details.staff.single.name, 'Mary Shelley');
     expect((details.mangabaka!.id, details.mangabaka!.rating, details.mangabakaLocked), (377, 80, true));
+    expect(details.sourceOrder, ['anisearch', 'anilist']);
     expect((details.staff.single.anilistId, details.staff.single.source), (1, 'anilist'));
     expect((details.anisearch!.score, details.anisearch!.synopsisSource, details.anisearchLocked), (81, 'anisearch', false));
     expect(details.anisearch!.synopsis, 'Ein Wissenschaftler …');

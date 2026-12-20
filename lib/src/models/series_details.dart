@@ -16,7 +16,11 @@ class SeriesDetails {
     this.anisearchLocked = false,
     required this.staff,
     required this.characters,
+    this.sourceOrder = const ['anilist', 'anisearch', 'mangabaka'],
   });
+
+  /// The sources that are on, in their order (#64); a source that is off has no info here.
+  final List<String> sourceOrder;
 
   /// Volumes in the library.
   final int volumes;
@@ -34,10 +38,11 @@ class SeriesDetails {
   /// The aniSearch id was set by an admin.
   final bool anisearchLocked;
 
-  /// From AniList; without those from aniSearch, else the names MangaBaka knows (see [SeriesPerson.source]).
+  /// From the first source in [sourceOrder] that knows some (see [SeriesPerson.source]); a missing picture comes from
+  /// a person of AniList with the same name.
   final List<SeriesPerson> staff;
 
-  /// From AniList; without those from aniSearch.
+  /// Like [staff]: AniList or aniSearch.
   final List<SeriesPerson> characters;
 
   factory SeriesDetails.fromJson(Map json, KuebikoHttpClient httpClient) {
@@ -56,6 +61,9 @@ class SeriesDetails {
       anisearchLocked: json['anisearch_locked'] == true,
       staff: people(json['staff']),
       characters: people(json['characters']),
+      sourceOrder: json['source_order'] is List
+          ? [for (final source in json['source_order'] as List) source.toString()]
+          : const ['anilist', 'anisearch', 'mangabaka'],
     );
   }
 }
