@@ -78,6 +78,10 @@ abstract interface class Series {
   /// Similar series on this server and AniList titles that are not here (#27); null where not offered.
   Future<SeriesSuggestions?> suggestions();
 
+  /// Reviews from AniList, the most helpful first (#28): only the summary, the whole text is behind
+  /// [SeriesReview.url]. Null where not offered.
+  Future<SeriesReviews?> reviews({int page = 1, int perPage = 10});
+
   Series unlockName();
 
   Series unlockAuthor();

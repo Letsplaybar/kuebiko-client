@@ -104,6 +104,16 @@ class KuebikoSeries implements Series {
   }
 
   @override
+  Future<SeriesReviews?> reviews({int page = 1, int perPage = 10}) async {
+    Uri uri = _httpClient.config.generateApiUri(
+      '/series/$_serverId/reviews',
+      queryParameters: {'page': page, 'per_page': perPage},
+    );
+    Response res = await _httpClient.get(uri);
+    return SeriesReviews.fromJson(jsonBody(res));
+  }
+
+  @override
   Future<SeriesDetails?> details() async {
     Uri uri = _httpClient.config.generateApiUri('/series/$_serverId');
     Response res = await _httpClient.get(uri);

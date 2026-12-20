@@ -172,6 +172,11 @@ Router registerRoutes() {
     'staff': [{'id': 7, 'anilist_id': 1, 'name': 'Mary Shelley', 'native_name': null, 'role': 'Story', 'image': '/v1/anilist/people/7/image', 'url': 'https://anilist.co/staff/1'}],
     'characters': [{'id': 3, 'anilist_id': 10, 'name': 'Victor', 'native_name': null, 'role': 'MAIN', 'image': null, 'url': 'u'}],
   }}));
+  app.get('/v1/series/<id>/reviews', (Request r, String id) => json({
+    'reviews': [{'anilist_id': 900, 'summary': 'Ruhig und klug', 'score': 95, 'rating': 40, 'rating_amount': 42, 'author': 'Holo',
+      'written_at': '2023-11-14T22:13:20Z', 'url': 'https://anilist.co/review/900', 'source': 'anilist'}],
+    'page': int.parse(r.url.queryParameters['page'] ?? '1'), 'per_page': int.parse(r.url.queryParameters['per_page'] ?? '10'), 'total': 3,
+  }));
   app.get('/v1/series/<id>/recommendations', (Request r, String id) => json({
     'series': [{'id': 4, 'name': 'Dracula', 'library': {'id': 1, 'name': 'Bücher'}, 'cover': true, 'reason': 'genres'}],
     'elsewhere': [

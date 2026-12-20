@@ -280,3 +280,62 @@ class AniListTitle {
     return client.getBytes(uri, headers: {'Accept': 'image/*'});
   }
 }
+
+/// One page of reviews of a series (#28).
+class SeriesReviews {
+  SeriesReviews({required this.reviews, required this.page, required this.perPage, required this.total});
+
+  final List<SeriesReview> reviews;
+  final int page;
+  final int perPage;
+
+  /// Reviews of the series on all pages.
+  final int total;
+
+  bool get hasMore => page * perPage < total;
+
+  factory SeriesReviews.fromJson(Map json) => SeriesReviews(
+    reviews: [for (final entry in (json['reviews'] as List? ?? const [])) SeriesReview.fromJson(entry as Map)],
+    page: toInt(json['page']) ?? 1,
+    perPage: toInt(json['per_page']) ?? 10,
+    total: toInt(json['total']) ?? 0,
+  );
+}
+
+/// A review from AniList: its summary as plain text; the whole text is at [url].
+class SeriesReview {
+  SeriesReview({
+    required this.anilistId,
+    required this.summary,
+    this.score,
+    required this.rating,
+    required this.ratingAmount,
+    required this.author,
+    this.writtenAt,
+    required this.url,
+  });
+
+  final int anilistId;
+  final String summary;
+
+  /// 0 to 100, as the author rated the series.
+  final int? score;
+
+  /// How many of [ratingAmount] voters found it helpful.
+  final int rating;
+  final int ratingAmount;
+  final String author;
+  final DateTime? writtenAt;
+  final String url;
+
+  factory SeriesReview.fromJson(Map json) => SeriesReview(
+    anilistId: toInt(json['anilist_id']) ?? 0,
+    summary: json['summary']?.toString() ?? '',
+    score: toInt(json['score']),
+    rating: toInt(json['rating']) ?? 0,
+    ratingAmount: toInt(json['rating_amount']) ?? 0,
+    author: json['author']?.toString() ?? '',
+    writtenAt: DateTime.tryParse(json['written_at']?.toString() ?? ''),
+    url: json['url']?.toString() ?? '',
+  );
+}

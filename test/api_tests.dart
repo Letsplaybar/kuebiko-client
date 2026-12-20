@@ -327,6 +327,12 @@ void main() {
     final varney = suggestions.elsewhere.last;
     expect((varney.source, varney.anilistId, varney.mangabakaId, varney.rating, varney.hasImage), ('mangabaka', null, 55, null, true));
 
+    // reviews (#28)
+    SeriesReviews reviews = (await single.reviews(perPage: 1))!;
+    expect((requests.last.url.queryParameters['page'], requests.last.url.queryParameters['per_page']), ('1', '1'));
+    expect((reviews.reviews.single.summary, reviews.reviews.single.author, reviews.total, reviews.hasMore), ('Ruhig und klug', 'Holo', 3, true));
+    expect(reviews.reviews.single.writtenAt, DateTime.utc(2023, 11, 14, 22, 13, 20));
+
     // the cover of the first volume (#24)
     expect(single.hasCover, isTrue);
     expect(await single.cover(maxWidth: 200), File('test/assets/pg84.cover.medium.jpg').readAsBytesSync());
