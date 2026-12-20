@@ -42,6 +42,9 @@ abstract interface class Library {
   /// Who wrote which series and single volumes (#54), sorted by name; books without an author come last.
   Future<List<LibraryAuthor>> authors();
 
+  /// What the author with [key] made besides the series on the server (#67).
+  Future<List<AuthorWork>> authorWorks(String key);
+
   /// Genres and tags with the series and single volumes that have them (#55).
   Future<LibraryTerms> terms();
 

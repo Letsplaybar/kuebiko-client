@@ -290,6 +290,11 @@ Router registerRoutes() {
     'tags': [{'name': 'Elves', 'key': 'elves', 'series': [], 'books': [3]}],
     'unassigned': {'series': [11], 'books': [5]},
   }));
+  app.get('/v1/library/1/authors/works', (Request r) => json({'works': [
+    if (r.url.queryParameters['key'] == 'eiichiro oda')
+      {'anilist_id': 97994, 'title': 'Wanted!', 'format': 'ONE_SHOT', 'role': 'Story & Art', 'image': '/v1/anilist/works/2/image', 'url': 'https://anilist.co/manga/97994'},
+  ]}));
+  app.get('/v1/anilist/works/<work>/image', (Request r, String work) => Response.ok([4, 5], headers: {'content-type': 'image/webp'}));
   app.get('/v1/library/1/authors', (Request r) => json({'authors': [
     {'name': 'Eiichiro Oda', 'key': 'eiichiro oda', 'series': [10], 'books': [3], 'book_count': 2, 'image': '/v1/anilist/people/7/image'},
     {'name': null, 'key': '', 'series': [], 'books': [5], 'book_count': 1},

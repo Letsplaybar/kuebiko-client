@@ -122,6 +122,13 @@ class KuebikoLibrary implements Library {
     return raw.map((author) => LibraryAuthor.fromJson(author as Map, _httpClient)).toList();
   }
 
+  Future<List<AuthorWork>> authorWorks(String key) async {
+    Response res = await _httpClient.get(
+        _httpClient.config.generateApiUri('/library/$id/authors/works', queryParameters: {'key': key}));
+    List raw = jsonBody(res)['works'] ?? [];
+    return raw.map((work) => AuthorWork.fromJson(work as Map, _httpClient)).toList();
+  }
+
   Future<LibraryTerms> terms() async {
     Response res = await _httpClient.get(_httpClient.config.generateApiUri('/library/$id/genres'));
     return LibraryTerms.fromJson(jsonBody(res));

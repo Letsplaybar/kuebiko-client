@@ -263,6 +263,12 @@ void main() {
     Library library = libraries.first;
     expect(library.id, 1);
     expect(library.canUpload, false);
+    // other works of an author (#67)
+    List<AuthorWork> works = await library.authorWorks('eiichiro oda');
+    expect(works.single.title, 'Wanted!');
+    expect(works.single.role, 'Story & Art');
+    expect(await works.single.image(), [4, 5]);
+    expect(await library.authorWorks('niemand'), isEmpty);
     // genres and tags (#55)
     LibraryTerms terms = await library.terms();
     expect(terms.genres.single.key, 'fantasy');
