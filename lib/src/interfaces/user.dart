@@ -21,6 +21,13 @@ abstract interface class User {
   /// Admin: which libraries this user sees; saved with [adminUpdate].
   void set libraryIds(List<int>? libraries);
 
+  /// Admin, in the list of users: the libraries this user may upload into (#30). Admins may everywhere anyway.
+  /// `null` where the server does not say.
+  List<int>? get uploadLibraryIds;
+
+  /// Admin: where this user may upload; saved with [adminUpdate]. Uploading into a library also releases it.
+  void set uploadLibraryIds(List<int>? libraries);
+
   bool get isAdmin;
 
   /// Saves the changed fields of the own account; needs the current password.

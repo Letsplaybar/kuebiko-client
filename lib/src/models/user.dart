@@ -16,14 +16,16 @@ class KuebikoUser implements User {
   String? _anilistName;
   String? _anilistToken;
   List<int>? _libraries;
+  List<int>? _uploads;
   final Set<String> _changed = {};
   final KuebikoHttpClient _httpClient;
   final CacheController _cacheController;
 
   KuebikoUser(this.id, this._name, this._email, this._role, this._httpClient, this._cacheController,
-      {String? anilistName, List<int>? libraries})
+      {String? anilistName, List<int>? libraries, List<int>? uploadLibraries})
       : _anilistName = anilistName,
-        _libraries = libraries;
+        _libraries = libraries,
+        _uploads = uploadLibraries;
 
   factory KuebikoUser.fromJson(Map json, KuebikoHttpClient httpClient, CacheController cacheController) => KuebikoUser(
       toInt(json['id'])!,
@@ -33,7 +35,10 @@ class KuebikoUser implements User {
       httpClient,
       cacheController,
       anilistName: json['anilist'] is Map ? json['anilist']['name'] : null,
-      libraries: json['libraries'] is List ? (json['libraries'] as List).map(toInt).whereType<int>().toList() : null
+      libraries: json['libraries'] is List ? (json['libraries'] as List).map(toInt).whereType<int>().toList() : null,
+      uploadLibraries: json['upload_libraries'] is List
+          ? (json['upload_libraries'] as List).map(toInt).whereType<int>().toList()
+          : null
   );
 
   static Future<List<User>> getAll(KuebikoHttpClient httpClient, CacheController cacheController) async {
@@ -58,7 +63,8 @@ class KuebikoUser implements User {
       String? anilistToken,
       KuebikoHttpClient httpClient,
       CacheController cacheController,
-      [List<int>? libraries]
+      [List<int>? libraries,
+      List<int>? uploadLibraries]
       ) async {
     Uri uri = httpClient.config.generateApiUri('/user/create');
     Map<String, dynamic> anilist = withoutNulls({'name': anilistName, 'token': anilistToken});
@@ -70,11 +76,14 @@ class KuebikoUser implements User {
           'password': password,
           'role': role,
           'anilist': anilist.isEmpty ? null : anilist,
-          'libraries': libraries
+          'libraries': libraries,
+          'upload_libraries': uploadLibraries
         })
     );
     return KuebikoUser(toInt(jsonBody(res)['user'])!, name, email, role, httpClient, cacheController,
-        anilistName: anilistName, libraries: libraries ?? const []);
+        anilistName: anilistName,
+        libraries: {...?libraries, ...?uploadLibraries}.toList(),
+        uploadLibraries: uploadLibraries ?? const []);
   }
 
   /// Requests a password reset mail.
@@ -91,7 +100,7 @@ class KuebikoUser implements User {
         _httpClient.config.generateApiUri('/user/edit'),
         data: data
     );
-    _changed.removeWhere((field) => field != 'role' && field != 'libraries');
+    _changed.removeWhere((field) => field != 'role' && field != 'libraries' && field != 'uploads');
     _newPassword = null;
     _anilistToken = null;
   }
@@ -116,6 +125,10 @@ class KuebikoUser implements User {
         case 'libraries':
           if (withRoles) {
             data['libraries'] = _libraries ?? const [];
+          }
+        case 'uploads':
+          if (withRoles) {
+            data['upload_libraries'] = _uploads ?? const [];
           }
       }
     }
@@ -187,6 +200,15 @@ class KuebikoUser implements User {
   set libraryIds(List<int>? libraries) {
     _libraries = libraries == null ? null : List.of(libraries);
     _changed.add('libraries');
+  }
+
+  @override
+  List<int>? get uploadLibraryIds => _uploads == null ? null : List.unmodifiable(_uploads!);
+
+  @override
+  set uploadLibraryIds(List<int>? libraries) {
+    _uploads = libraries == null ? null : List.of(libraries);
+    _changed.add('uploads');
   }
 
   @override

@@ -13,6 +13,9 @@ abstract interface class Library {
 
   Library(this.id, this.name, this.path);
 
+  /// Whether the signed-in user may upload into this library (#30); admins always may.
+  bool get canUpload;
+
   /// Admin: scans the library folder for new or changed files.
   Future<Task> scan();
 

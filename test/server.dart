@@ -126,7 +126,7 @@ Router registerRoutes() {
     'user': {'id': 1, 'email': 'test@example.com', 'name': 'test', 'role': ['Admin'], 'anilist': {'name': 'ani'}}
   }));
   app.get('/v1/users', (Request r) => json({
-    'users': [{'id': 1, 'name': 'test', 'email': 'test@example.com', 'role': ['Admin'], 'libraries': [1, 3]}]
+    'users': [{'id': 1, 'name': 'test', 'email': 'test@example.com', 'role': ['Admin'], 'libraries': [1, 3], 'upload_libraries': [3]}]
   }));
   app.post('/v1/user/create', (Request r) async {
     Map b = await body(r);
@@ -284,7 +284,7 @@ Router registerRoutes() {
   app.delete('/v1/series/delete', (Request r) => json({}));
 
   // library
-  app.get('/v1/library', (Request r) => json({'library': [{'id': 1, 'name': 'Books', 'path': 'lib'}]}));
+  app.get('/v1/library', (Request r) => json({'library': [{'id': 1, 'name': 'Books', 'path': 'lib', 'upload': false}]}));
   app.post('/v1/library/create', (Request r) async {
     await body(r);
     return json({'library': 2});

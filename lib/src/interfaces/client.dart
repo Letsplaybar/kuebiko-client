@@ -63,6 +63,8 @@ abstract interface class Client {
       [String? anilistName,
       String? anilistToken,
       /// The libraries the user sees (#59); none if not given.
-      List<int>? libraries]
+      List<int>? libraries,
+      /// The libraries the user may upload into (#30); none if not given.
+      List<int>? uploadLibraries]
   );
 }

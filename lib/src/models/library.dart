@@ -17,10 +17,12 @@ class KuebikoLibrary implements Library {
   final int id;
   String name;
   String path;
+  @override
+  final bool canUpload;
   final CacheController _cacheController;
   final KuebikoHttpClient _httpClient;
 
-  KuebikoLibrary(this.id, this.name, this.path, this._cacheController, this._httpClient);
+  KuebikoLibrary(this.id, this.name, this.path, this._cacheController, this._httpClient, {this.canUpload = true});
 
   static Future<List<Library>> getAll(CacheController cacheController, KuebikoHttpClient httpClient) async {
     Uri uri = httpClient.config.generateApiUri('/library');
@@ -31,7 +33,9 @@ class KuebikoLibrary implements Library {
         library['name'].toString(),
         library['path'].toString(),
         cacheController,
-        httpClient
+        httpClient,
+        // older servers do not say: there everybody could upload
+        canUpload: library['upload'] != false
     )).toList();
   }
 

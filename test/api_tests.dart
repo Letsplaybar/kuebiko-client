@@ -261,6 +261,7 @@ void main() {
     List<Library> libraries = await client.getLibraries();
     Library library = libraries.first;
     expect(library.id, 1);
+    expect(library.canUpload, false);
 
     Task scan = await library.scan();
     expect(scan.type, JobType.scan);
@@ -389,6 +390,16 @@ void main() {
     expect(bodies.last, {'email': 'new@example.com', 'name': 'new', 'password': 'Test123!', 'role': ['User']});
     await client.createUser('new@example.com', 'new', 'Test123!', [User.roleUser], null, null, [1]);
     expect(bodies.last['libraries'], [1]);
+    // where a user may upload (#30)
+    expect(listed.uploadLibraryIds, [3]);
+    listed.uploadLibraryIds = [];
+    await listed.adminUpdate();
+    expect(bodies.last, {'upload_libraries': []});
+    User uploader =
+        await client.createUser('up@example.com', 'up', 'Test123!', [User.roleUser], null, null, [1], [3]);
+    expect(bodies.last['upload_libraries'], [3]);
+    expect(uploader.libraryIds, [1, 3]);
+    expect(uploader.uploadLibraryIds, [3]);
 
     await KuebikoClient.forgetPassword(config, 'test@example.com');
     await client.delete();
