@@ -274,7 +274,9 @@ Router registerRoutes() {
   });
   app.put('/v1/series/update', (Request r) async {
     Map b = await body(r);
-    if (b['series'] is! int || b['locked'] is! List || b.values.contains(null)) {
+    // null only removes an id at a source (#26); other fields are left out instead
+    final nulls = b.entries.where((e) => e.value == null).map((e) => e.key as String);
+    if (b['series'] is! int || b['locked'] is! List || nulls.any((key) => !key.endsWith('_id'))) {
       return error(422, 'series: required');
     }
     return json({'series': b['series']});

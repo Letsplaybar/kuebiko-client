@@ -193,6 +193,12 @@ class KuebikoSeries implements Series {
     return series;
   }
 
+  @override
+  Future<void> setSourceIds(Map<String, int?> ids) async {
+    Uri uri = _httpClient.config.generateApiUri('/series/update');
+    await _httpClient.put(uri, data: {'series': _serverId, 'locked': _locked, ...ids});
+  }
+
   Future<void> update() async {
     Uri uri = _httpClient.config.generateApiUri('/series/update');
     await _httpClient.put(

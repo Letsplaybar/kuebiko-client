@@ -327,6 +327,12 @@ void main() {
     final varney = suggestions.elsewhere.last;
     expect((varney.source, varney.anilistId, varney.mangabakaId, varney.rating, varney.hasImage), ('mangabaka', null, 55, null, true));
 
+    // admins set the ids at the sources; only the keys given are sent
+    await single.setSourceIds({SeriesSourceIds.anilist: 21, SeriesSourceIds.anisearch: null});
+    expect(bodies.last['anilist_id'], 21);
+    expect((bodies.last.containsKey('anisearch_id'), bodies.last['anisearch_id']), (true, null));
+    expect(bodies.last.containsKey('mangabaka_id'), isFalse);
+
     // reviews (#28)
     SeriesReviews reviews = (await single.reviews(perPage: 1))!;
     expect((requests.last.url.queryParameters['page'], requests.last.url.queryParameters['per_page']), ('1', '1'));

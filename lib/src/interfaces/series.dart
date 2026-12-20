@@ -61,6 +61,11 @@ abstract interface class Series {
   /// Admin: saves all fields and locks.
   Future<void> update();
 
+  /// Admin: sets the ids at the sources (#26, #50, #34). Only the keys given are changed: a number sets the id,
+  /// `null` removes it. Keys: [SeriesSourceIds.anilist], [SeriesSourceIds.mangabaka], [SeriesSourceIds.anisearch].
+  /// The server keeps ids set this way and loads the details again.
+  Future<void> setSourceIds(Map<String, int?> ids);
+
   /// Admin
   Future<void> delete();
 

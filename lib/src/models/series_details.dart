@@ -80,6 +80,13 @@ class AniListInfo {
   );
 }
 
+/// Keys for [Series.setSourceIds].
+abstract final class SeriesSourceIds {
+  static const anilist = 'anilist_id';
+  static const mangabaka = 'mangabaka_id';
+  static const anisearch = 'anisearch_id';
+}
+
 /// The entry of a series at MangaBaka (#50).
 class MangaBakaInfo {
   MangaBakaInfo({required this.id, this.url, this.status, this.rating});
