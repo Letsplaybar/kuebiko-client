@@ -262,6 +262,12 @@ void main() {
     Library library = libraries.first;
     expect(library.id, 1);
     expect(library.canUpload, false);
+    // who wrote what (#54)
+    List<LibraryAuthor> authors = await library.authors();
+    expect(authors.map((a) => a.name), ['Eiichiro Oda', null]);
+    expect((authors.first.key, authors.first.bookCount), ('eiichiro oda', 2));
+    expect(authors.first.seriesIds, [10]);
+    expect(authors.last.bookIds, [5]);
 
     Task scan = await library.scan();
     expect(scan.type, JobType.scan);

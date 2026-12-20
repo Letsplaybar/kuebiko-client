@@ -285,6 +285,10 @@ Router registerRoutes() {
 
   // library
   app.get('/v1/library', (Request r) => json({'library': [{'id': 1, 'name': 'Books', 'path': 'lib', 'upload': false}]}));
+  app.get('/v1/library/1/authors', (Request r) => json({'authors': [
+    {'name': 'Eiichiro Oda', 'key': 'eiichiro oda', 'series': [10], 'books': [3], 'book_count': 2},
+    {'name': null, 'key': '', 'series': [], 'books': [5], 'book_count': 1},
+  ]}));
   app.post('/v1/library/create', (Request r) async {
     await body(r);
     return json({'library': 2});
