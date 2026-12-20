@@ -167,7 +167,9 @@ void main() {
     Settings settings = client.getSettings();
     List<Task> tasks = await settings.tasks(state: TaskState.all, type: JobType.import, limit: 10);
     expect(tasks.single.status, JobStatus.waiting);
-    expect(requests.last.url.queryParameters, {'state': 'all', 'type': 'import', 'limit': '10', 'version': '0.1'});
+    // the upload before may still poll its task, so the last request is not always this one
+    expect(requests.lastWhere((r) => r.url.path.endsWith('/tasks')).url.queryParameters,
+        {'state': 'all', 'type': 'import', 'limit': '10', 'version': '0.1'});
     expect(() => settings.retryTask(jobId), throwsA(isA<ConflictException>()));
 
     List<Review> reviews = await settings.reviews();
