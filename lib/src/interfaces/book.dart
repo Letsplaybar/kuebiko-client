@@ -104,6 +104,8 @@ abstract interface class Book {
     String? ageRating,
     DateTime? releaseDate,
     BookType? type,
+    /// Empty takes it away; usually it comes from the metadata (#63).
+    String? isbn,
     List<String>? locked
   });
 

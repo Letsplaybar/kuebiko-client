@@ -228,6 +228,8 @@ class KuebikoBook implements Book {
     String? ageRating,
     DateTime? releaseDate,
     BookType? type,
+    /// Empty takes it away; usually it comes from the metadata (#63).
+    String? isbn,
     List<String>? locked
   }) async {
     Uri uri = _httpClient.config.generateApiUri('/update');
@@ -247,6 +249,7 @@ class KuebikoBook implements Book {
           'age_rating': ageRating,
           'release_date': releaseDate == null ? null : _formatDate(releaseDate),
           'type': type?.value,
+          'isbn': isbn,
           'locked': locked
         })
     );
