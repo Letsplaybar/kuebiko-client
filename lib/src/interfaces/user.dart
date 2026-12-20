@@ -14,6 +14,13 @@ abstract interface class User {
   /// Only known for the current user.
   String? get anilistName;
 
+  /// Admin, in the list of users: the libraries released to this user (#59). Admins see all anyway.
+  /// `null` where the server does not say.
+  List<int>? get libraryIds;
+
+  /// Admin: which libraries this user sees; saved with [adminUpdate].
+  void set libraryIds(List<int>? libraries);
+
   bool get isAdmin;
 
   /// Saves the changed fields of the own account; needs the current password.

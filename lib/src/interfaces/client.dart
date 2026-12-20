@@ -61,6 +61,8 @@ abstract interface class Client {
       String password,
       List<String> role,
       [String? anilistName,
-      String? anilistToken]
+      String? anilistToken,
+      /// The libraries the user sees (#59); none if not given.
+      List<int>? libraries]
   );
 }

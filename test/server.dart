@@ -126,7 +126,7 @@ Router registerRoutes() {
     'user': {'id': 1, 'email': 'test@example.com', 'name': 'test', 'role': ['Admin'], 'anilist': {'name': 'ani'}}
   }));
   app.get('/v1/users', (Request r) => json({
-    'users': [{'id': 1, 'name': 'test', 'email': 'test@example.com', 'role': ['Admin']}]
+    'users': [{'id': 1, 'name': 'test', 'email': 'test@example.com', 'role': ['Admin'], 'libraries': [1, 3]}]
   }));
   app.post('/v1/user/create', (Request r) async {
     Map b = await body(r);

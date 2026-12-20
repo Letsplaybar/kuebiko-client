@@ -376,10 +376,19 @@ void main() {
     expect(await currentUser.readingBooks(), isEmpty);
     expect(await currentUser.finishedBooks(), isEmpty);
 
-    expect((await client.getUsers()).single.roles, ['Admin']);
+    User listed = (await client.getUsers()).single;
+    expect(listed.roles, ['Admin']);
+    expect(listed.libraryIds, [1, 3]);
+    // which libraries a user sees (#59)
+    listed.libraryIds = [3];
+    await listed.adminUpdate();
+    expect(bodies.last, {'libraries': [3]});
     User created = await client.createUser('new@example.com', 'new', 'Test123!', [User.roleUser]);
     expect(created.id, 2);
+    expect(created.libraryIds, isEmpty);
     expect(bodies.last, {'email': 'new@example.com', 'name': 'new', 'password': 'Test123!', 'role': ['User']});
+    await client.createUser('new@example.com', 'new', 'Test123!', [User.roleUser], null, null, [1]);
+    expect(bodies.last['libraries'], [1]);
 
     await KuebikoClient.forgetPassword(config, 'test@example.com');
     await client.delete();

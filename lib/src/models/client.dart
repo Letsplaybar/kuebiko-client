@@ -166,7 +166,8 @@ class KuebikoClient implements Client {
       String password,
       List<String> role,
       [String? anilistName,
-      String? anilistToken]
+      String? anilistToken,
+      List<int>? libraries]
       ) => KuebikoUser.create(
       email,
       name,
@@ -175,7 +176,8 @@ class KuebikoClient implements Client {
       anilistName,
       anilistToken,
       _client,
-      _cacheController
+      _cacheController,
+      libraries
   );
 
   /// The devices the current user is logged in with; `User.tokenDelete` logs one out.
