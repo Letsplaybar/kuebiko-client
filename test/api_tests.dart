@@ -277,9 +277,12 @@ void main() {
     Task metadata = await library.renewMetadata();
     expect(metadata.status, JobStatus.running);
 
+    // series data and adult content per library (#65)
+    expect((library.fetchDetails, library.adultContent), (true, false));
     library.name = 'Novels';
+    library.adultContent = true;
     await library.update();
-    expect(bodies.last, {'library': 1, 'name': 'Novels', 'path': 'lib'});
+    expect(bodies.last, {'library': 1, 'name': 'Novels', 'path': 'lib', 'fetch_details': true, 'adult_content': true});
 
     List<Series> series = await library.series();
     expect(series.single.genres, ['Horror']);

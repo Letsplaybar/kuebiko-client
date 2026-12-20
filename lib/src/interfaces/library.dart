@@ -14,6 +14,14 @@ abstract interface class Library {
 
   Library(this.id, this.name, this.path);
 
+  /// Series data from AniList, MangaBaka and aniSearch (#65); saved with [update].
+  bool get fetchDetails;
+  set fetchDetails(bool on);
+
+  /// Matches and suggestions marked as adult are used, too (#65); saved with [update].
+  bool get adultContent;
+  set adultContent(bool on);
+
   /// Whether the signed-in user may upload into this library (#30); admins always may.
   bool get canUpload;
 

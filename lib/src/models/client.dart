@@ -100,7 +100,9 @@ class KuebikoClient implements Client {
     return _cacheController.libraryCache.getAll();
   }
 
-  Future<Library> createLibrary(String name, String path) => KuebikoLibrary.create(name, path, _cacheController, _client);
+  Future<Library> createLibrary(String name, String path, {bool fetchDetails = false, bool adultContent = false}) =>
+      KuebikoLibrary.create(name, path, _cacheController, _client,
+          fetchDetails: fetchDetails, adultContent: adultContent);
 
   Future<void> createFolder(String path) => KuebikoLibrary.createFolder(path, _client);
   Future<List<String>> getFolderContent([String? path]) => KuebikoLibrary.getFolderContent(path, _client);

@@ -20,10 +20,15 @@ class KuebikoLibrary implements Library {
   String path;
   @override
   final bool canUpload;
+  @override
+  bool fetchDetails;
+  @override
+  bool adultContent;
   final CacheController _cacheController;
   final KuebikoHttpClient _httpClient;
 
-  KuebikoLibrary(this.id, this.name, this.path, this._cacheController, this._httpClient, {this.canUpload = true});
+  KuebikoLibrary(this.id, this.name, this.path, this._cacheController, this._httpClient,
+      {this.canUpload = true, this.fetchDetails = false, this.adultContent = false});
 
   static Future<List<Library>> getAll(CacheController cacheController, KuebikoHttpClient httpClient) async {
     Uri uri = httpClient.config.generateApiUri('/library');
@@ -36,20 +41,26 @@ class KuebikoLibrary implements Library {
         cacheController,
         httpClient,
         // older servers do not say: there everybody could upload
-        canUpload: library['upload'] != false
+        canUpload: library['upload'] != false,
+        fetchDetails: library['fetch_details'] == true,
+        adultContent: library['adult_content'] == true
     )).toList();
   }
 
-  static Future<Library> create(String name, String path, CacheController cacheController, KuebikoHttpClient httpClient) async {
+  static Future<Library> create(String name, String path, CacheController cacheController, KuebikoHttpClient httpClient,
+      {bool fetchDetails = false, bool adultContent = false}) async {
     Uri uri = httpClient.config.generateApiUri('/library/create');
     Response res = await httpClient.post(
         uri,
         data: {
           'path': path,
-          'name': name
+          'name': name,
+          'fetch_details': fetchDetails,
+          'adult_content': adultContent
         }
     );
-    Library library = KuebikoLibrary(toInt(jsonBody(res)['library'])!, name, path, cacheController, httpClient);
+    Library library = KuebikoLibrary(toInt(jsonBody(res)['library'])!, name, path, cacheController, httpClient,
+        fetchDetails: fetchDetails, adultContent: adultContent);
     await cacheController.libraryCache.update();
     return library;
   }
@@ -75,7 +86,9 @@ class KuebikoLibrary implements Library {
         data: {
           'library': id,
           'name': name,
-          'path': path
+          'path': path,
+          'fetch_details': fetchDetails,
+          'adult_content': adultContent
         }
     );
   }

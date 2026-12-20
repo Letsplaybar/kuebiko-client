@@ -284,7 +284,7 @@ Router registerRoutes() {
   app.delete('/v1/series/delete', (Request r) => json({}));
 
   // library
-  app.get('/v1/library', (Request r) => json({'library': [{'id': 1, 'name': 'Books', 'path': 'lib', 'upload': false}]}));
+  app.get('/v1/library', (Request r) => json({'library': [{'id': 1, 'name': 'Books', 'path': 'lib', 'upload': false, 'fetch_details': true, 'adult_content': false}]}));
   app.get('/v1/library/1/authors', (Request r) => json({'authors': [
     {'name': 'Eiichiro Oda', 'key': 'eiichiro oda', 'series': [10], 'books': [3], 'book_count': 2, 'image': '/v1/anilist/people/7/image'},
     {'name': null, 'key': '', 'series': [], 'books': [5], 'book_count': 1},

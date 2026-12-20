@@ -9,7 +9,8 @@ abstract interface class Client {
 
   Future<List<Library>> getLibraries();
 
-  Future<Library> createLibrary(String name, String path);
+  /// [fetchDetails] and [adultContent] are off unless chosen (#65).
+  Future<Library> createLibrary(String name, String path, {bool fetchDetails = false, bool adultContent = false});
 
   Future<void> createFolder(String path);
   Future<List<String>> getFolderContent([String? path]);
