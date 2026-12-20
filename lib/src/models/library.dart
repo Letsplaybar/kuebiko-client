@@ -10,6 +10,7 @@ import 'book.dart';
 import 'book_hints.dart';
 import 'book_meta.dart';
 import 'library_author.dart';
+import 'library_terms.dart';
 import 'series.dart';
 import 'task.dart';
 import 'upload.dart';
@@ -119,6 +120,11 @@ class KuebikoLibrary implements Library {
     Response res = await _httpClient.get(_httpClient.config.generateApiUri('/library/$id/authors'));
     List raw = jsonBody(res)['authors'] ?? [];
     return raw.map((author) => LibraryAuthor.fromJson(author as Map, _httpClient)).toList();
+  }
+
+  Future<LibraryTerms> terms() async {
+    Response res = await _httpClient.get(_httpClient.config.generateApiUri('/library/$id/genres'));
+    return LibraryTerms.fromJson(jsonBody(res));
   }
 
   Future<List<Series>> series() async {

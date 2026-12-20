@@ -4,6 +4,7 @@ import '../interfaces/book.dart';
 import '../models/book_meta.dart';
 import '../models/book_hints.dart';
 import '../models/library_author.dart';
+import '../models/library_terms.dart';
 import '../models/task.dart';
 import 'series.dart';
 
@@ -40,6 +41,9 @@ abstract interface class Library {
 
   /// Who wrote which series and single volumes (#54), sorted by name; books without an author come last.
   Future<List<LibraryAuthor>> authors();
+
+  /// Genres and tags with the series and single volumes that have them (#55).
+  Future<LibraryTerms> terms();
 
   /// Uploads a book into this library. The server creates an import job (`KuebikoUpload.task`);
   /// `KuebikoUpload.book` completes once the job created the book.

@@ -263,6 +263,14 @@ void main() {
     Library library = libraries.first;
     expect(library.id, 1);
     expect(library.canUpload, false);
+    // genres and tags (#55)
+    LibraryTerms terms = await library.terms();
+    expect(terms.genres.single.key, 'fantasy');
+    expect(terms.genres.single.seriesIds, [10]);
+    expect(terms.genres.single.bookIds, [3]);
+    expect(terms.tags.single.name, 'Elves');
+    expect(terms.unassignedSeriesIds, [11]);
+    expect(terms.unassignedBookIds, [5]);
     // who wrote what (#54)
     List<LibraryAuthor> authors = await library.authors();
     expect(authors.map((a) => a.name), ['Eiichiro Oda', null]);
