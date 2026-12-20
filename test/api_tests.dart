@@ -268,6 +268,9 @@ void main() {
     expect((authors.first.key, authors.first.bookCount), ('eiichiro oda', 2));
     expect(authors.first.seriesIds, [10]);
     expect(authors.last.bookIds, [5]);
+    expect((authors.first.hasImage, authors.last.hasImage), (true, false));
+    expect(await authors.first.image(), [1, 2, 3]);
+    expect(await authors.last.image(), isNull);
 
     Task scan = await library.scan();
     expect(scan.type, JobType.scan);

@@ -105,7 +105,7 @@ class KuebikoLibrary implements Library {
   Future<List<LibraryAuthor>> authors() async {
     Response res = await _httpClient.get(_httpClient.config.generateApiUri('/library/$id/authors'));
     List raw = jsonBody(res)['authors'] ?? [];
-    return raw.map((author) => LibraryAuthor.fromJson(author as Map)).toList();
+    return raw.map((author) => LibraryAuthor.fromJson(author as Map, _httpClient)).toList();
   }
 
   Future<List<Series>> series() async {
