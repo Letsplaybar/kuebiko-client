@@ -96,6 +96,23 @@ void main() {
     await client.twoFactor.reset(7);
   });
 
+  test('passkeys (#21)', () async {
+    await expectLater(client.passkeys.registerOptions('wrong'), throwsA(isA<InvalidKeyException>()));
+    final options = await client.passkeys.registerOptions('password');
+    expect((options.challengeId, options.publicKey['challenge']), ('c1', 'abc'));
+    final credential = {'id': 'a2V5', 'response': {'clientDataJSON': 'e30', 'attestationObject': 'oA'}};
+    expect(await client.passkeys.register(options, 'YubiKey', credential), ['aaaa-bbbb']);
+    expect(bodies.last, {'challenge_id': 'c1', 'name': 'YubiKey', 'credential': credential});
+    final keys = await client.passkeys.list();
+    expect((keys.single.id, keys.single.name, keys.single.createdAt), (3, 'YubiKey', DateTime.utc(2026, 12, 21, 5)));
+    await client.passkeys.delete(3);
+
+    final login = await Passkeys.loginOptions(config, email: 'test@example.com');
+    expect((login.challengeId, login.publicKey['rpId']), ('c2', 'localhost'));
+    final signedIn = await Passkeys.login(config, login, {'id': 'a2V5'});
+    expect(signedIn.getConfig().apiKey, apiKey);
+  });
+
   test('books', () async {
     List<Book> books = await client.getBooks(BookSorting.name, SortingDirection.asc);
     expect(books.length, 1);

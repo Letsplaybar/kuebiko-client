@@ -19,6 +19,7 @@ import 'series.dart';
 import 'device.dart';
 import 'follow.dart';
 import 'release.dart';
+import 'passkeys.dart';
 import 'two_factor.dart';
 import 'notification.dart';
 import 'settings.dart';
@@ -168,6 +169,9 @@ class KuebikoClient implements Client {
   /// Following series (#31); only Kuebiko servers offer it.
   /// Two-factor login of the own account (#20).
   TwoFactor get twoFactor => TwoFactor(_client);
+
+  /// Passkeys and security keys of the own account (#21).
+  Passkeys get passkeys => Passkeys(_client);
 
   /// Releases in shops (#32); only Kuebiko servers offer them.
   Releases get releases => Releases(_client);

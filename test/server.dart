@@ -36,7 +36,7 @@ Middleware _validate() => (Handler inner) => (Request request) async {
     return error(426, 'Wrong API Version in use, Need Upgrade!');
   }
   String path = '/' + request.url.path;
-  if (path == '/v1/status' || path == '/v1/docs' || path == '/v1/password-forget') {
+  if (path == '/v1/status' || path == '/v1/docs' || path == '/v1/password-forget' || path.startsWith('/v1/login/passkey')) {
     return inner(request);
   }
   if (path == '/v1/api-key') {
@@ -140,6 +140,27 @@ Router registerRoutes() {
     return json({'two_factor': {'totp': false, 'recovery_codes_left': 0}});
   });
   app.delete('/v1/user/<id>/2fa', (Request r, String id) => json({'user': int.parse(id)}));
+
+  // passkeys (#21)
+  app.post('/v1/2fa/passkeys/options', (Request r) async => (await body(r))['password'] == 'password'
+      ? json({'challenge_id': 'c1', 'public_key': {'challenge': 'abc', 'rp': {'id': 'localhost', 'name': 'Kuebiko'}}})
+      : error(403, 'password: wrong password'));
+  app.post('/v1/2fa/passkeys', (Request r) async {
+    final b = await body(r);
+    return json({'passkey': {'name': b['name']}, 'recovery_codes': ['aaaa-bbbb']});
+  });
+  app.get('/v1/2fa/passkeys', (Request r) => json({'passkeys': [
+    {'id': 3, 'name': 'YubiKey', 'aaguid': null, 'created_at': '2026-12-21 05:00:00', 'last_used_at': null},
+  ]}));
+  app.delete('/v1/2fa/passkeys/<id>', (Request r, String id) => json({'passkeys': 0}));
+  app.post('/v1/login/passkey/options', (Request r) async {
+    await body(r);
+    return json({'challenge_id': 'c2', 'public_key': {'challenge': 'xyz', 'rpId': 'localhost', 'allowCredentials': []}});
+  });
+  app.post('/v1/login/passkey', (Request r) async {
+    final b = await body(r);
+    return b['challenge_id'] == 'c2' ? json({'token': apiKey}) : error(403, 'credential: unknown key');
+  });
   app.get('/v1/password-forget', (Request r) =>
       r.url.queryParameters['email'] == null ? error(422, 'email: required') : json({}));
 
