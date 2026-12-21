@@ -88,9 +88,38 @@ class Releases {
   /// New and announced volumes of one series, the highest number first.
   Future<List<Release>> ofSeries(int seriesId) => _get('/series/$seriesId/releases');
 
+  /// The volumes of a series that are not on the server, by number (#69).
+  Future<List<MissingVolume>> missing(int seriesId) async {
+    Response res = await _httpClient.get(_httpClient.config.generateApiUri('/series/$seriesId/missing'));
+    List raw = jsonBody(res)['missing'] ?? [];
+    return raw.map((entry) => MissingVolume.fromJson(entry as Map)).toList();
+  }
+
   Future<List<Release>> _get(String path) async {
     Response res = await _httpClient.get(_httpClient.config.generateApiUri(path));
     List raw = jsonBody(res)['releases'] ?? [];
     return raw.map((entry) => Release.fromJson(entry as Map)).toList();
   }
+}
+
+/// A volume of a series that is not on the server (#69), with a search link to the Kobo store.
+class MissingVolume {
+  const MissingVolume({required this.volume, this.title, this.coverUrl, this.source = 'series', this.koboUrl});
+
+  /// Number, date, ISBN, publisher and whether it is out.
+  final ReleaseVolume volume;
+  final String? title;
+  final String? coverUrl;
+
+  /// `anisearch`, `google_books`, or `series` (the number of volumes or a gap).
+  final String source;
+  final String? koboUrl;
+
+  factory MissingVolume.fromJson(Map json) => MissingVolume(
+    volume: ReleaseVolume.fromJson(json)!,
+    title: json['title']?.toString(),
+    coverUrl: json['cover_url']?.toString(),
+    source: json['source']?.toString() ?? 'series',
+    koboUrl: (json['links'] as Map?)?['kobo']?.toString(),
+  );
 }

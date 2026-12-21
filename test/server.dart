@@ -295,6 +295,13 @@ Router registerRoutes() {
      'available': true, 'on_server': true},
   ];
   app.get('/v1/releases', (Request r) => json({'releases': releases}));
+  app.get('/v1/series/<id>/missing', (Request r, String id) => json({'missing': [
+    {'number': 3, 'title': null, 'release_date': null, 'isbn': null, 'publisher': null, 'cover_url': null,
+     'available': true, 'source': 'series', 'links': {'kobo': 'https://www.kobo.com/de/de/search?query=Frankenstein+3'}},
+    {'number': 8, 'title': 'Das Ende', 'release_date': '2999-04-00', 'isbn': '9783770000000', 'publisher': 'Egmont',
+     'cover_url': 'https://books.example/8.jpg', 'available': false, 'source': 'anisearch',
+     'links': {'kobo': 'https://www.kobo.com/de/de/search?query=Frankenstein+8'}},
+  ]}));
   app.get('/v1/series/<id>/releases', (Request r, String id) => json({'releases': id == '1' ? releases : []}));
 
   // notifications (#19)

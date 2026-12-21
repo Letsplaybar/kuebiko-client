@@ -380,6 +380,14 @@ void main() {
     expect((releases.first.volume.dateText, releases.last.volume.dateText), ('04.2999', '02.11.2026'));
     expect((releases.last.title, releases.last.volume.isbn, releases.last.volume.publisher), ('Das Ende', '9783770000000', 'Egmont'));
     expect((await client.releases.ofSeries(1)).length, 2);
+    // what is missing on the server (#69)
+    List<MissingVolume> missing = await client.releases.missing(1);
+    expect(missing.map((m) => (m.volume.number, m.volume.available, m.source, m.koboUrl)), [
+      (3, true, 'series', 'https://www.kobo.com/de/de/search?query=Frankenstein+3'),
+      (8, false, 'anisearch', 'https://www.kobo.com/de/de/search?query=Frankenstein+8'),
+    ]);
+    expect((missing.last.title, missing.last.coverUrl, missing.last.volume.isbn, missing.last.volume.dateText),
+        ('Das Ende', 'https://books.example/8.jpg', '9783770000000', '04.2999'));
     final told = KuebikoNotification.fromJson({'id': 3, 'kind': 'release', 'series': {'id': 1, 'name': 'Frankenstein'},
         'count': 1, 'read': false, 'release': {'number': 8, 'release_date': '2999-04-07', 'available': true}});
     expect((told.isRelease, told.isAnnouncement, told.release?.number, told.release?.dateText), (true, false, 8, '07.04.2999'));
