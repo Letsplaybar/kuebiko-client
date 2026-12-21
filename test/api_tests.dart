@@ -36,13 +36,13 @@ void main() {
   test('config', () {
     Uri uri = config.generateApiUri('/books', queryParameters: {'sort': 'name', 'empty': null});
     expect(uri.path, '/v1/books');
-    expect(uri.queryParameters, {'sort': 'name', 'version': '0.2.1'});
+    expect(uri.queryParameters, {'sort': 'name', 'version': '0.2.4'});
 
     Uri prefixed = KuebikoConfig(
         appName: 'a', appVersion: Version(1, 0, 0), deviceName: 'd',
         baseUrl: Uri.parse('https://example.org/kuebiko/')
     ).generateApiUri('/status');
-    expect(prefixed.toString(), 'https://example.org/kuebiko/v1/status?version=0.2.1');
+    expect(prefixed.toString(), 'https://example.org/kuebiko/v1/status?version=0.2.4');
   });
 
   test('device name', () async {
@@ -172,7 +172,7 @@ void main() {
     expect(job.type, JobType.metadataRefresh);
 
     await book.delete();
-    expect(requests.last.url.queryParameters, {'library': '1', 'book': '1', 'version': '0.2.1'});
+    expect(requests.last.url.queryParameters, {'library': '1', 'book': '1', 'version': '0.2.4'});
   });
 
   test('upload', () async {
@@ -215,7 +215,7 @@ void main() {
     expect(tasks.single.status, JobStatus.waiting);
     // the upload before may still poll its task, so the last request is not always this one
     expect(requests.lastWhere((r) => r.url.path.endsWith('/tasks')).url.queryParameters,
-        {'state': 'all', 'type': 'import', 'limit': '10', 'version': '0.2.1'});
+        {'state': 'all', 'type': 'import', 'limit': '10', 'version': '0.2.4'});
     expect(() => settings.retryTask(jobId), throwsA(isA<ConflictException>()));
 
     List<Review> reviews = await settings.reviews();
@@ -451,6 +451,10 @@ void main() {
     expect((releases.first.volume.dateText, releases.last.volume.dateText), ('04.2999', '02.11.2026'));
     expect((releases.last.title, releases.last.volume.isbn, releases.last.volume.publisher), ('Das Ende', '9783770000000', 'Egmont'));
     expect((await client.releases.ofSeries(1)).length, 2);
+    // cover, price and shops as for the volumes not on the server (#77); an older server sends none
+    expect(releases.first.shop, isNull);
+    expect((releases.last.card.koboUrl, releases.last.card.priceAmount, releases.last.card.coverRelease),
+        ('https://www.kobo.com/de/de/search?query=9783770000000', 799, 4));
     // what is missing on the server (#69)
     List<MissingVolume> missing = await client.releases.missing(1);
     expect(missing.map((m) => (m.volume.number, m.volume.available, m.source, m.koboUrl)), [

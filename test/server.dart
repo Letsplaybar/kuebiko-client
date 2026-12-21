@@ -11,7 +11,7 @@ const String apiKey = '3fa85f64-5717-4562-b3fc-2c963f66afa6';
 const String setupToken = 'setup-token';
 const String jobId = '9b2b8f0e-5d0c-4a59-9a43-3d1b2c7e7f10';
 const String convertId = '1c6f7a52-2d8e-4f0b-8f43-6a1d2e3b4c5d';
-const String apiVersion = '0.2.1';
+const String apiVersion = '0.2.4';
 
 /// Every request the mock received, for assertions.
 final List<Request> requests = [];
@@ -24,7 +24,7 @@ Future<HttpServer> setupServer(Router app) async {
 
 Response json(Map<String, dynamic> data, [int status = 200]) => Response(
     status,
-    body: jsonEncode({...data, 'code': status, 'version': '0.2.1'}),
+    body: jsonEncode({...data, 'code': status, 'version': '0.2.4'}),
     headers: {'Content-Type': 'application/json'}
 );
 
@@ -276,7 +276,7 @@ Router registerRoutes() {
     'progress': 100,
     'format': 'pdf',
     'expires_at': '2026-01-08T10:00:00+00:00',
-    'download_url': 'http://127.0.0.1:4040/v1/download?library=1&book=1&format=pdf&version=0.2.1'
+    'download_url': 'http://127.0.0.1:4040/v1/download?library=1&book=1&format=pdf&version=0.2.4'
   }));
   app.get('/v1/metadata', (Request r) => json({
     'book': {
@@ -342,7 +342,8 @@ Router registerRoutes() {
      'release_date': '2999-04-00', 'url': null, 'isbn': null, 'publisher': null, 'available': false, 'on_server': false},
     {'id': 4, 'series': {'id': 1, 'name': 'Frankenstein', 'library_id': 1}, 'number': 7, 'title': 'Das Ende',
      'release_date': '2026-11-02', 'url': 'https://books.example/7', 'isbn': '9783770000000', 'publisher': 'Egmont',
-     'available': true, 'on_server': true},
+     'available': true, 'on_server': true, 'cover_url': null, 'cover_release': 4, 'price': {'amount': 799, 'currency': 'USD'},
+     'bookwalker_data': false, 'links': {'kobo': 'https://www.kobo.com/de/de/search?query=9783770000000', 'bookwalker': null, 'jnc': null}},
   ];
   app.get('/v1/releases', (Request r) => json({'releases': releases}));
   app.get('/v1/series/<id>/missing', (Request r, String id) => json({'missing': [

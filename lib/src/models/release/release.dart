@@ -1,4 +1,5 @@
 import '../../json.dart';
+import 'missing_volume.dart';
 import 'release_volume.dart';
 
 /// A new or announced volume of a series in its language (#32).
@@ -11,6 +12,7 @@ class Release {
     this.title,
     required this.volume,
     this.onServer = false,
+    this.shop,
   });
 
   final int id;
@@ -23,6 +25,12 @@ class Release {
   /// The volume is on this server already.
   final bool onServer;
 
+  /// Cover, price and shops as for a volume not on the server (#77); null from a server before 0.2.4.
+  final MissingVolume? shop;
+
+  /// The volume as a card of the volumes not on the server shows it.
+  MissingVolume get card => shop ?? MissingVolume(volume: volume, title: title);
+
   factory Release.fromJson(Map json) {
     final series = json['series'] as Map? ?? const {};
     return Release(
@@ -33,6 +41,7 @@ class Release {
       title: json['title']?.toString(),
       volume: ReleaseVolume.fromJson(json)!,
       onServer: json['on_server'] == true,
+      shop: json.containsKey('links') ? MissingVolume.fromJson(json) : null,
     );
   }
 }
