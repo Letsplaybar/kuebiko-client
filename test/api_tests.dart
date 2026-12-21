@@ -344,6 +344,25 @@ void main() {
     await client.follows.setFollowOnRead(false);
     expect(await client.follows.followOnRead(), false);
 
+    // notifications (#19)
+    NotificationList notified = await client.notifications.list();
+    expect(notified.unread, 1);
+    expect(notified.notifications.map((n) => (n.id, n.seriesName, n.title, n.count, n.read, n.isNewVolumes)),
+        [(2, 'Frankenstein', 'Frankenstein 7', 3, false, true), (1, 'Frankenstein', 'Frankenstein 4', 1, true, true)]);
+    expect(notified.notifications.first.createdAt, DateTime.utc(2026, 12, 21, 10));
+    expect(await client.notifications.unread(), 1);
+    expect(await client.notifications.markRead(2), 0);
+    expect(await client.notifications.delete(1), 0);
+    expect((await client.notifications.list()).notifications.map((n) => n.id), [2]);
+    await client.notifications.deleteAll();
+    expect((await client.notifications.list()).notifications, isEmpty);
+    NotificationPreferences prefs = await client.notifications.preferences();
+    expect((prefs.email, prefs.mailAvailable), (false, true));
+    await client.notifications.setEmail(true);
+    expect(bodies.last, {'email_notifications': true});
+    expect((await client.notifications.preferences()).email, true);
+    expect(await client.follows.followOnRead(), false, reason: 'the other preference stays');
+
     single.unlockNumberOfVolumes();
     single.publisher = 'Lackington';
     await single.update();

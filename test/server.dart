@@ -274,10 +274,46 @@ Router registerRoutes() {
     {'series': {'id': 1, 'name': 'Frankenstein', 'library': {'id': 1, 'name': 'Books'}, 'cover': true},
      'follow': {'new_volumes': true, 'releases': false}},
   ]}));
-  app.get('/v1/user/preferences', (Request r) => json({'preferences': {'follow_on_read': followOnRead}}));
+  var emailNotifications = false;
+  Map<String, dynamic> preferences() =>
+      {'preferences': {'follow_on_read': followOnRead, 'email_notifications': emailNotifications, 'mail_available': true}};
+  app.get('/v1/user/preferences', (Request r) => json(preferences()));
   app.put('/v1/user/preferences', (Request r) async {
-    followOnRead = (await body(r))['follow_on_read'] == true;
-    return json({'preferences': {'follow_on_read': followOnRead}});
+    final b = await body(r);
+    followOnRead = b['follow_on_read'] ?? followOnRead;
+    emailNotifications = b['email_notifications'] ?? emailNotifications;
+    return json(preferences());
+  });
+
+  // notifications (#19)
+  final notifications = [
+    {'id': 2, 'kind': 'new_volumes', 'series': {'id': 1, 'name': 'Frankenstein'}, 'library_id': 1, 'ebook_id': 7,
+     'title': 'Frankenstein 7', 'count': 3, 'read': false, 'created_at': '2026-12-21 10:00:00'},
+    {'id': 1, 'kind': 'new_volumes', 'series': {'id': 1, 'name': 'Frankenstein'}, 'library_id': 1, 'ebook_id': 4,
+     'title': 'Frankenstein 4', 'count': 1, 'read': true, 'created_at': '2026-12-20 09:00:00'},
+  ];
+  int unread() => notifications.where((n) => n['read'] == false).length;
+  app.get('/v1/notifications', (Request r) => json({'notifications': notifications, 'unread': unread()}));
+  app.get('/v1/notifications/unread', (Request r) => json({'unread': unread()}));
+  app.put('/v1/notifications/read', (Request r) {
+    for (final n in notifications) {
+      n['read'] = true;
+    }
+    return json({'unread': 0});
+  });
+  app.put('/v1/notifications/<id>/read', (Request r, String id) {
+    for (final n in notifications.where((n) => '${n['id']}' == id)) {
+      n['read'] = true;
+    }
+    return json({'unread': unread()});
+  });
+  app.delete('/v1/notifications/<id>', (Request r, String id) {
+    notifications.removeWhere((n) => '${n['id']}' == id);
+    return json({'unread': unread()});
+  });
+  app.delete('/v1/notifications', (Request r) {
+    notifications.clear();
+    return json({'unread': 0});
   });
 
   // series
