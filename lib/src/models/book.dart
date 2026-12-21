@@ -28,11 +28,14 @@ class KuebikoBook implements Book {
 
   final KuebikoHttpClient _httpClient;
 
-  KuebikoBook(this.id, this._library, this.name, this._cacheController, this._httpClient, {this.path});
+  KuebikoBook(this.id, this._library, this.name, this._cacheController, this._httpClient, {this.path, this.listedSeriesId});
+
+  /// The series as the list of the server names it (#71); null without one or from an older server.
+  final int? listedSeriesId;
 
   Library get library => _library;
 
-  /// Builds a book from a list entry (`{id, name, path?, library}`).
+  /// Builds a book from a list entry (`{id, name, path?, library, series?}`).
   static Future<Book> fromListItem(Map item, CacheController cacheController, KuebikoHttpClient httpClient, {Library? library}) async {
     Library bookLibrary = library ?? await cacheController.libraryCache.getById(toInt(item['library'])!.toString());
     return KuebikoBook(
@@ -41,7 +44,8 @@ class KuebikoBook implements Book {
         item['name'].toString(),
         cacheController,
         httpClient,
-        path: item['path']
+        path: item['path'],
+        listedSeriesId: toInt(item['series'])
     );
   }
 

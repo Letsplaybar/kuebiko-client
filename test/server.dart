@@ -98,7 +98,7 @@ const Map<String, dynamic> series = {
 };
 
 const List<Map<String, dynamic>> bookList = [
-  {'id': 1, 'name': 'Frankenstein', 'path': 'lib/Frankenstein 01.epub', 'library': 1}
+  {'id': 1, 'name': 'Frankenstein', 'path': 'lib/Frankenstein 01.epub', 'library': 1, 'series': 1}
 ];
 
 Router registerRoutes() {

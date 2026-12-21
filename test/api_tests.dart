@@ -305,6 +305,8 @@ void main() {
     List<Series> series = await library.series();
     expect(series.single.genres, ['Horror']);
     List<Book> books = await library.books(BookSorting.number, SortingDirection.desc);
+    // the list names the series (#71)
+    expect((books.first as KuebikoBook).listedSeriesId, 1);
     expect(books.single.id, 1);
 
     await client.scanAll();
