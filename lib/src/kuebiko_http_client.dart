@@ -9,6 +9,7 @@ import 'package:kuebiko_client/src/exception/invalid_key_exception.dart';
 import 'package:kuebiko_client/src/exception/missing_key_exception.dart';
 import 'package:kuebiko_client/src/exception/server_maintenance_exception.dart';
 import 'package:kuebiko_client/src/exception/server_upgrade_needed_exception.dart';
+import 'package:kuebiko_client/src/exception/two_factor_exception.dart';
 import 'package:kuebiko_client/src/exception/validation_exception.dart';
 import 'package:kuebiko_client/src/kuebiko_config.dart';
 import 'package:kuebiko_client/src/models/download.dart';
@@ -68,6 +69,10 @@ class KuebikoHttpClient {
     }
     final Map body = _errorBody(error);
     final String? message = body['message']?.toString();
+    // the second factor at login (#20)
+    if (body['two_factor'] is String) {
+      throw TwoFactorException(body['two_factor'] as String);
+    }
     switch (statusCode) {
       case 401:
         throw MissingKeyException();

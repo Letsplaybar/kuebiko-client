@@ -19,6 +19,7 @@ import 'series.dart';
 import 'device.dart';
 import 'follow.dart';
 import 'release.dart';
+import 'two_factor.dart';
 import 'notification.dart';
 import 'settings.dart';
 import 'task.dart';
@@ -58,7 +59,8 @@ class KuebikoClient implements Client {
 
   /// Creates an API key with the login credentials and returns a client using it.
   /// The server expects the e-mail address of the account as [username].
-  static Future<KuebikoClient> login(KuebikoConfig config, String username, String password) async
+  /// A second factor (#20) goes in [twoFactorCode]; without it a user who has one gets a [TwoFactorException].
+  static Future<KuebikoClient> login(KuebikoConfig config, String username, String password, {String? twoFactorCode}) async
   {
     KuebikoHttpClient tmpClient = KuebikoHttpClient(config);
     if (await Settings.status(tmpClient) != 'Running') {
@@ -70,10 +72,10 @@ class KuebikoClient implements Client {
     Response res = await tmpClient.get(
         loginUri,
         headers: {
-          'Authorization': 'Basic ' + encodedCredentials
+          'Authorization': 'Basic ' + encodedCredentials,
+          if (twoFactorCode != null && twoFactorCode.isNotEmpty) 'X-Two-Factor-Code': twoFactorCode,
         }
-    );
-    tmpClient.close();
+    ).whenComplete(tmpClient.close);
     return KuebikoClient(config.copyWith(apiKey: jsonBody(res)['token']));
   }
 
@@ -164,6 +166,9 @@ class KuebikoClient implements Client {
   Future<User> currentUser() => KuebikoUser.currentUser(_client, _cacheController);
 
   /// Following series (#31); only Kuebiko servers offer it.
+  /// Two-factor login of the own account (#20).
+  TwoFactor get twoFactor => TwoFactor(_client);
+
   /// Releases in shops (#32); only Kuebiko servers offer them.
   Releases get releases => Releases(_client);
 

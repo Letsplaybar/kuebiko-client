@@ -22,6 +22,8 @@ export 'src/models/library_terms.dart';
 export 'src/models/book_suggestion.dart';
 export 'src/models/follow.dart';
 export 'src/models/release.dart';
+export 'src/models/two_factor.dart';
+export 'src/exception/two_factor_exception.dart';
 export 'src/models/notification.dart';
 export 'src/models/series.dart' show KuebikoSeries;
 export 'src/models/series_details.dart';

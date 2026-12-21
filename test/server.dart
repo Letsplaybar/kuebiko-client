@@ -40,7 +40,9 @@ Middleware _validate() => (Handler inner) => (Request request) async {
     return inner(request);
   }
   if (path == '/v1/api-key') {
-    if (request.headers['authorization'] != 'Basic ' + base64.encode(utf8.encode('test@example.com:test'))) {
+    final login = request.headers['authorization'];
+    if (login != 'Basic ' + base64.encode(utf8.encode('test@example.com:test')) &&
+        login != 'Basic ' + base64.encode(utf8.encode('two-factor@example.test:test'))) {
       return error(403, 'False Email or Password is in use');
     }
     return inner(request);
@@ -110,7 +112,34 @@ Router registerRoutes() {
     'connections': {'mysql': 'environment', 'redis': null},
     'docs': {'de': 'http://localhost/docs/de/', 'en': 'http://localhost/docs/en/', 'api': 'http://localhost/docs/api'}
   }));
-  app.get('/v1/api-key', (Request r) => json({'token': apiKey}));
+  // the second factor (#20) for the address two-factor@example.test, code 123456
+  app.get('/v1/api-key', (Request r) {
+    final auth = r.headers['authorization'] ?? '';
+    final user = utf8.decode(base64.decode(auth.replaceFirst('Basic ', ''))).split(':').first;
+    if (user == 'two-factor@example.test') {
+      final code = r.headers['x-two-factor-code'];
+      if (code == null) return json({'code': 401, 'message': 'two-factor code required', 'two_factor': 'required'}, 401);
+      if (code != '123456') return json({'code': 403, 'message': 'two-factor code wrong', 'two_factor': 'wrong'}, 403);
+    }
+    return json({'token': apiKey});
+  });
+  var totp = false;
+  app.get('/v1/2fa', (Request r) => json({'two_factor': {'totp': totp, 'recovery_codes_left': totp ? 10 : 0}}));
+  app.post('/v1/2fa/totp', (Request r) async => (await body(r))['password'] == 'password'
+      ? json({'totp': {'secret': 'GEZDGNBV', 'uri': 'otpauth://totp/Kuebiko:a?secret=GEZDGNBV'}})
+      : error(403, 'password: wrong password'));
+  app.post('/v1/2fa/totp/confirm', (Request r) async {
+    if ((await body(r))['code'] != '123456') return error(422, 'code: wrong code');
+    totp = true;
+    return json({'recovery_codes': ['aaaa-bbbb', 'cccc-dddd']});
+  });
+  app.post('/v1/2fa/recovery-codes', (Request r) => json({'recovery_codes': ['eeee-ffff']}));
+  app.delete('/v1/2fa/totp', (Request r) async {
+    await body(r);
+    totp = false;
+    return json({'two_factor': {'totp': false, 'recovery_codes_left': 0}});
+  });
+  app.delete('/v1/user/<id>/2fa', (Request r, String id) => json({'user': int.parse(id)}));
   app.get('/v1/password-forget', (Request r) =>
       r.url.queryParameters['email'] == null ? error(422, 'email: required') : json({}));
 

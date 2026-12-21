@@ -68,6 +68,32 @@ void main() {
         () => KuebikoClient.login(config, 'test@example.com', 'wrong'),
         throwsA(isA<InvalidKeyException>())
     );
+ 
+    // the second factor (#20)
+    await expectLater(
+        KuebikoClient.login(config, 'two-factor@example.test', 'test'),
+        throwsA(isA<TwoFactorException>().having((e) => e.required, 'required', true)));
+    await expectLater(
+        KuebikoClient.login(config, 'two-factor@example.test', 'test', twoFactorCode: '000000'),
+        throwsA(isA<TwoFactorException>().having((e) => e.wrong, 'wrong', true)));
+    final second = await KuebikoClient.login(config, 'two-factor@example.test', 'test', twoFactorCode: '123456');
+    expect(second.getConfig().apiKey, apiKey);
+    expect(requests.last.headers['x-two-factor-code'], '123456');
+  });
+
+  test('two-factor settings (#20)', () async {
+    expect((await client.twoFactor.status()).totp, false);
+    await expectLater(client.twoFactor.setup('wrong'), throwsA(isA<InvalidKeyException>()));
+    final setup = await client.twoFactor.setup('password');
+    expect((setup.secret, setup.uri.startsWith('otpauth://')), ('GEZDGNBV', true));
+    await expectLater(client.twoFactor.confirm('000000'), throwsA(isA<ValidationException>()));
+    expect(await client.twoFactor.confirm('123456'), ['aaaa-bbbb', 'cccc-dddd']);
+    final status = await client.twoFactor.status();
+    expect((status.totp, status.recoveryCodesLeft), (true, 10));
+    expect(await client.twoFactor.regenerate('password'), ['eeee-ffff']);
+    await client.twoFactor.disable('password');
+    expect(bodies.last, {'password': 'password'});
+    await client.twoFactor.reset(7);
   });
 
   test('books', () async {
