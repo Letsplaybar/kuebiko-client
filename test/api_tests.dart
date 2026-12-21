@@ -435,6 +435,8 @@ void main() {
     expect((missing.first.jncUrl, missing.last.jncUrl), (null, 'https://j-novel.club/series/frankenstein#volume-8'));
     expect((missing.last.priceAmount, missing.last.priceCurrency, missing.last.fromBookwalker, missing.first.fromBookwalker),
         (799, 'USD', true, false));
+    expect((missing.first.coverRelease, missing.last.coverRelease), (null, 5));
+    expect(await client.releases.cover(5), [1, 2, 3]);
     final told = KuebikoNotification.fromJson({'id': 3, 'kind': 'release', 'series': {'id': 1, 'name': 'Frankenstein'},
         'count': 1, 'read': false, 'release': {'number': 8, 'release_date': '2999-04-07', 'available': true}});
     expect((told.isRelease, told.isAnnouncement, told.release?.number, told.release?.dateText), (true, false, 8, '07.04.2999'));

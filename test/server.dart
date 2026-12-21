@@ -351,8 +351,10 @@ Router registerRoutes() {
     {'number': 8, 'title': 'Das Ende', 'release_date': '2999-04-00', 'isbn': '9783770000000', 'publisher': 'Egmont',
      'cover_url': 'https://books.example/8.jpg', 'available': false, 'source': 'anisearch',
      'links': {'kobo': 'https://www.kobo.com/de/de/search?query=Frankenstein+8', 'bookwalker': 'https://bookwalker.com/by/isbn/9783770000000', 'jnc': 'https://j-novel.club/series/frankenstein#volume-8'},
-     'price': {'amount': 799, 'currency': 'USD'}, 'bookwalker_data': true},
+     'price': {'amount': 799, 'currency': 'USD'}, 'bookwalker_data': true, 'cover_release': 5},
   ]}));
+  app.get('/v1/releases/<id>/cover', (Request r, String id) =>
+      id == '5' ? Response.ok([1, 2, 3], headers: {'content-type': 'image/webp'}) : Response.notFound('{}'));
   app.get('/v1/series/<id>/releases', (Request r, String id) => json({'releases': id == '1' ? releases : []}));
 
   // notifications (#19)

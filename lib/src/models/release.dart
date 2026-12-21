@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 
 import '../json.dart';
@@ -95,6 +97,12 @@ class Releases {
     return raw.map((entry) => MissingVolume.fromJson(entry as Map)).toList();
   }
 
+  /// The cover Kuebiko keeps for a volume that is not on the server (#69), see [MissingVolume.coverRelease].
+  Future<Uint8List?> cover(int releaseId, {int? maxWidth}) => _httpClient.getBytes(
+    _httpClient.config.generateApiUri('/releases/$releaseId/cover', queryParameters: {'max-width': maxWidth}),
+    headers: {'Accept': 'image/*'},
+  );
+
   Future<List<Release>> _get(String path) async {
     Response res = await _httpClient.get(_httpClient.config.generateApiUri(path));
     List raw = jsonBody(res)['releases'] ?? [];
@@ -104,7 +112,7 @@ class Releases {
 
 /// A volume of a series that is not on the server (#69), with a search link to the Kobo store.
 class MissingVolume {
-  const MissingVolume({required this.volume, this.title, this.coverUrl, this.source = 'series', this.koboUrl, this.bookwalkerUrl, this.jncUrl, this.priceAmount, this.priceCurrency, this.fromBookwalker = false});
+  const MissingVolume({required this.volume, this.title, this.coverUrl, this.source = 'series', this.koboUrl, this.bookwalkerUrl, this.jncUrl, this.priceAmount, this.priceCurrency, this.fromBookwalker = false, this.coverRelease});
 
   /// Number, date, ISBN, publisher and whether it is out.
   final ReleaseVolume volume;
@@ -128,6 +136,9 @@ class MissingVolume {
   /// Data of the volume come from the export of BookWalker: show the attribution to M12 Media LLC.
   final bool fromBookwalker;
 
+  /// The release whose cover Kuebiko keeps in the library (#69); load it with [Releases.cover].
+  final int? coverRelease;
+
   factory MissingVolume.fromJson(Map json) => MissingVolume(
     volume: ReleaseVolume.fromJson(json)!,
     title: json['title']?.toString(),
@@ -139,5 +150,6 @@ class MissingVolume {
     priceAmount: toInt((json['price'] as Map?)?['amount']),
     priceCurrency: (json['price'] as Map?)?['currency']?.toString(),
     fromBookwalker: json['bookwalker_data'] == true,
+    coverRelease: toInt(json['cover_release']),
   );
 }
