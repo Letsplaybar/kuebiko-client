@@ -11,7 +11,7 @@ const String apiKey = '3fa85f64-5717-4562-b3fc-2c963f66afa6';
 const String setupToken = 'setup-token';
 const String jobId = '9b2b8f0e-5d0c-4a59-9a43-3d1b2c7e7f10';
 const String convertId = '1c6f7a52-2d8e-4f0b-8f43-6a1d2e3b4c5d';
-const String apiVersion = '0.2.0';
+const String apiVersion = '0.2.1';
 
 /// Every request the mock received, for assertions.
 final List<Request> requests = [];
@@ -24,7 +24,7 @@ Future<HttpServer> setupServer(Router app) async {
 
 Response json(Map<String, dynamic> data, [int status = 200]) => Response(
     status,
-    body: jsonEncode({...data, 'code': status, 'version': '0.2.0'}),
+    body: jsonEncode({...data, 'code': status, 'version': '0.2.1'}),
     headers: {'Content-Type': 'application/json'}
 );
 
@@ -276,7 +276,7 @@ Router registerRoutes() {
     'progress': 100,
     'format': 'pdf',
     'expires_at': '2026-01-08T10:00:00+00:00',
-    'download_url': 'http://127.0.0.1:4040/v1/download?library=1&book=1&format=pdf&version=0.2.0'
+    'download_url': 'http://127.0.0.1:4040/v1/download?library=1&book=1&format=pdf&version=0.2.1'
   }));
   app.get('/v1/metadata', (Request r) => json({
     'book': {

@@ -36,13 +36,13 @@ void main() {
   test('config', () {
     Uri uri = config.generateApiUri('/books', queryParameters: {'sort': 'name', 'empty': null});
     expect(uri.path, '/v1/books');
-    expect(uri.queryParameters, {'sort': 'name', 'version': '0.2.0'});
+    expect(uri.queryParameters, {'sort': 'name', 'version': '0.2.1'});
 
     Uri prefixed = KuebikoConfig(
         appName: 'a', appVersion: Version(1, 0, 0), deviceName: 'd',
         baseUrl: Uri.parse('https://example.org/kuebiko/')
     ).generateApiUri('/status');
-    expect(prefixed.toString(), 'https://example.org/kuebiko/v1/status?version=0.2.0');
+    expect(prefixed.toString(), 'https://example.org/kuebiko/v1/status?version=0.2.1');
   });
 
   test('device name', () async {
@@ -172,7 +172,7 @@ void main() {
     expect(job.type, JobType.metadataRefresh);
 
     await book.delete();
-    expect(requests.last.url.queryParameters, {'library': '1', 'book': '1', 'version': '0.2.0'});
+    expect(requests.last.url.queryParameters, {'library': '1', 'book': '1', 'version': '0.2.1'});
   });
 
   test('upload', () async {
@@ -215,7 +215,7 @@ void main() {
     expect(tasks.single.status, JobStatus.waiting);
     // the upload before may still poll its task, so the last request is not always this one
     expect(requests.lastWhere((r) => r.url.path.endsWith('/tasks')).url.queryParameters,
-        {'state': 'all', 'type': 'import', 'limit': '10', 'version': '0.2.0'});
+        {'state': 'all', 'type': 'import', 'limit': '10', 'version': '0.2.1'});
     expect(() => settings.retryTask(jobId), throwsA(isA<ConflictException>()));
 
     List<Review> reviews = await settings.reviews();
