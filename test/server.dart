@@ -274,16 +274,28 @@ Router registerRoutes() {
     {'series': {'id': 1, 'name': 'Frankenstein', 'library': {'id': 1, 'name': 'Books'}, 'cover': true},
      'follow': {'new_volumes': true, 'releases': false}},
   ]}));
-  var emailNotifications = false;
-  Map<String, dynamic> preferences() =>
-      {'preferences': {'follow_on_read': followOnRead, 'email_notifications': emailNotifications, 'mail_available': true}};
+  var emailNotifications = false, announcements = false;
+  Map<String, dynamic> preferences() => {'preferences': {'follow_on_read': followOnRead,
+      'email_notifications': emailNotifications, 'mail_available': true, 'announcements': announcements}};
   app.get('/v1/user/preferences', (Request r) => json(preferences()));
   app.put('/v1/user/preferences', (Request r) async {
     final b = await body(r);
     followOnRead = b['follow_on_read'] ?? followOnRead;
     emailNotifications = b['email_notifications'] ?? emailNotifications;
+    announcements = b['announcements'] ?? announcements;
     return json(preferences());
   });
+
+  // releases in shops (#32)
+  final releases = [
+    {'id': 5, 'series': {'id': 1, 'name': 'Frankenstein', 'library_id': 1}, 'number': 8, 'title': null,
+     'release_date': '2999-04-00', 'url': null, 'isbn': null, 'publisher': null, 'available': false, 'on_server': false},
+    {'id': 4, 'series': {'id': 1, 'name': 'Frankenstein', 'library_id': 1}, 'number': 7, 'title': 'Das Ende',
+     'release_date': '2026-11-02', 'url': 'https://books.example/7', 'isbn': '9783770000000', 'publisher': 'Egmont',
+     'available': true, 'on_server': true},
+  ];
+  app.get('/v1/releases', (Request r) => json({'releases': releases}));
+  app.get('/v1/series/<id>/releases', (Request r, String id) => json({'releases': id == '1' ? releases : []}));
 
   // notifications (#19)
   final notifications = [

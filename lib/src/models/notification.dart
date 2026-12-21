@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 
 import '../json.dart';
 import '../kuebiko_http_client.dart';
+import 'release.dart';
 
 /// Something the user is told (#19), from [Notifications.list]. For now new volumes of followed series on the
 /// server; a volume of many that arrived together is one entry with [count].
@@ -17,7 +18,11 @@ class KuebikoNotification {
     this.count = 1,
     this.read = false,
     this.createdAt,
+    this.release,
   });
+
+  /// For [isRelease] and [isAnnouncement] the volume in shops (#32).
+  final ReleaseVolume? release;
 
   final int id;
 
@@ -40,6 +45,12 @@ class KuebikoNotification {
 
   bool get isNewVolumes => kind == 'new_volumes';
 
+  /// A volume is out in shops (#32).
+  bool get isRelease => kind == 'release';
+
+  /// A volume is announced (#32).
+  bool get isAnnouncement => kind == 'announcement';
+
   factory KuebikoNotification.fromJson(Map json) {
     final series = json['series'];
     return KuebikoNotification(
@@ -53,6 +64,7 @@ class KuebikoNotification {
       count: toInt(json['count']) ?? 1,
       read: json['read'] == true,
       createdAt: DateTime.tryParse('${json['created_at'] ?? ''}'.replaceFirst(' ', 'T') + 'Z'),
+      release: ReleaseVolume.fromJson(json['release']),
     );
   }
 
@@ -67,6 +79,7 @@ class KuebikoNotification {
     count: count,
     read: true,
     createdAt: createdAt,
+    release: release,
   );
 }
 
@@ -80,7 +93,10 @@ class NotificationList {
 
 /// The preferences about notifications.
 class NotificationPreferences {
-  const NotificationPreferences({this.email = false, this.mailAvailable = false});
+  const NotificationPreferences({this.email = false, this.mailAvailable = false, this.announcements = false});
+
+  /// Volumes that are announced but not out yet are told too (#32).
+  final bool announcements;
 
   /// Notifications come by e-mail too, summed up.
   final bool email;
@@ -137,7 +153,15 @@ class Notifications {
   Future<NotificationPreferences> preferences() async {
     Response res = await _httpClient.get(_uri('/user/preferences'));
     final prefs = (jsonBody(res)['preferences'] as Map?) ?? const {};
-    return NotificationPreferences(email: prefs['email_notifications'] == true, mailAvailable: prefs['mail_available'] == true);
+    return NotificationPreferences(
+      email: prefs['email_notifications'] == true,
+      mailAvailable: prefs['mail_available'] == true,
+      announcements: prefs['announcements'] == true,
+    );
+  }
+
+  Future<void> setAnnouncements(bool on) async {
+    await _httpClient.put(_uri('/user/preferences'), data: {'announcements': on});
   }
 
   Future<void> setEmail(bool on) async {

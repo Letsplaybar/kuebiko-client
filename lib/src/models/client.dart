@@ -18,6 +18,7 @@ import 'library.dart';
 import 'series.dart';
 import 'device.dart';
 import 'follow.dart';
+import 'release.dart';
 import 'notification.dart';
 import 'settings.dart';
 import 'task.dart';
@@ -163,6 +164,9 @@ class KuebikoClient implements Client {
   Future<User> currentUser() => KuebikoUser.currentUser(_client, _cacheController);
 
   /// Following series (#31); only Kuebiko servers offer it.
+  /// Releases in shops (#32); only Kuebiko servers offer them.
+  Releases get releases => Releases(_client);
+
   Follows get follows => Follows(_client);
 
   /// Notifications (#19); only Kuebiko servers offer them.

@@ -363,6 +363,22 @@ void main() {
     expect((await client.notifications.preferences()).email, true);
     expect(await client.follows.followOnRead(), false, reason: 'the other preference stays');
 
+    // releases in shops (#32)
+    expect(prefs.announcements, false);
+    await client.notifications.setAnnouncements(true);
+    expect(bodies.last, {'announcements': true});
+    expect((await client.notifications.preferences()).announcements, true);
+    List<Release> releases = await client.releases.list();
+    expect(releases.map((r) => (r.id, r.seriesId, r.seriesName, r.volume.number, r.volume.available, r.onServer)),
+        [(5, 1, 'Frankenstein', 8, false, false), (4, 1, 'Frankenstein', 7, true, true)]);
+    expect((releases.first.volume.dateText, releases.last.volume.dateText), ('04.2999', '02.11.2026'));
+    expect((releases.last.title, releases.last.volume.isbn, releases.last.volume.publisher), ('Das Ende', '9783770000000', 'Egmont'));
+    expect((await client.releases.ofSeries(1)).length, 2);
+    final told = KuebikoNotification.fromJson({'id': 3, 'kind': 'release', 'series': {'id': 1, 'name': 'Frankenstein'},
+        'count': 1, 'read': false, 'release': {'number': 8, 'release_date': '2999-04-07', 'available': true}});
+    expect((told.isRelease, told.isAnnouncement, told.release?.number, told.release?.dateText), (true, false, 8, '07.04.2999'));
+    expect(told.asRead().release?.number, 8);
+
     single.unlockNumberOfVolumes();
     single.publisher = 'Lackington';
     await single.update();

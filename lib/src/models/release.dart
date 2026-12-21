@@ -1,0 +1,96 @@
+import 'package:dio/dio.dart';
+
+import '../json.dart';
+import '../kuebiko_http_client.dart';
+
+/// A volume in shops (#32), as a notification names it.
+class ReleaseVolume {
+  const ReleaseVolume({required this.number, this.releaseDate, this.url, this.isbn, this.publisher, this.available = false});
+
+  final int number;
+
+  /// YYYY-MM-DD; ends with "-00" when only the month is known.
+  final String? releaseDate;
+
+  /// The volume at Google Books, else the series at aniSearch.
+  final String? url;
+  final String? isbn;
+  final String? publisher;
+
+  /// Out in shops; otherwise announced.
+  final bool available;
+
+  static ReleaseVolume? fromJson(Object? json) => json is Map
+      ? ReleaseVolume(
+          number: toInt(json['number']) ?? 0,
+          releaseDate: json['release_date']?.toString(),
+          url: json['url']?.toString(),
+          isbn: json['isbn']?.toString(),
+          publisher: json['publisher']?.toString(),
+          available: json['available'] == true,
+        )
+      : null;
+
+  /// The date for people: "15.01.2027", or "01.2027" when only the month is known.
+  String? get dateText {
+    final date = releaseDate;
+    if (date == null || date.length != 10) return null;
+    final [year, month, day] = date.split('-');
+    return day == '00' ? '$month.$year' : '$day.$month.$year';
+  }
+}
+
+/// A new or announced volume of a series in its language (#32).
+class Release {
+  const Release({
+    required this.id,
+    required this.seriesId,
+    required this.seriesName,
+    this.libraryId,
+    this.title,
+    required this.volume,
+    this.onServer = false,
+  });
+
+  final int id;
+  final int seriesId;
+  final String seriesName;
+  final int? libraryId;
+  final String? title;
+  final ReleaseVolume volume;
+
+  /// The volume is on this server already.
+  final bool onServer;
+
+  factory Release.fromJson(Map json) {
+    final series = json['series'] as Map? ?? const {};
+    return Release(
+      id: toInt(json['id']) ?? 0,
+      seriesId: toInt(series['id']) ?? 0,
+      seriesName: series['name']?.toString() ?? '',
+      libraryId: toInt(series['library_id']),
+      title: json['title']?.toString(),
+      volume: ReleaseVolume.fromJson(json)!,
+      onServer: json['on_server'] == true,
+    );
+  }
+}
+
+/// Releases in shops (#32); only Kuebiko servers offer them.
+class Releases {
+  Releases(this._httpClient);
+
+  final KuebikoHttpClient _httpClient;
+
+  /// New and announced volumes of the series the user follows for releases: announced first, then the latest.
+  Future<List<Release>> list() => _get('/releases');
+
+  /// New and announced volumes of one series, the highest number first.
+  Future<List<Release>> ofSeries(int seriesId) => _get('/series/$seriesId/releases');
+
+  Future<List<Release>> _get(String path) async {
+    Response res = await _httpClient.get(_httpClient.config.generateApiUri(path));
+    List raw = jsonBody(res)['releases'] ?? [];
+    return raw.map((entry) => Release.fromJson(entry as Map)).toList();
+  }
+}
