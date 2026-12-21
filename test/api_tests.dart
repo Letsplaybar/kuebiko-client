@@ -332,6 +332,10 @@ void main() {
     expect(single.genres, ['Horror']);
     expect(single.locked, ['name', 'number_of_volume']);
 
+    // details loaded again (#74)
+    await (single as KuebikoSeries).refreshMetadata();
+    expect(bodies.last, {'series': 1});
+
     // following (#31)
     expect(single.follow, const SeriesFollow(releases: false));
     expect(await single.setFollow(releases: true), const SeriesFollow());

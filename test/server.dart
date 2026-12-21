@@ -329,6 +329,7 @@ Router registerRoutes() {
   });
 
   // series
+  app.put('/v1/series/metadata', (Request r) async => json({'series': (await body(r))['series'], 'queued': true}));
   app.get('/v1/series', (Request r) => json({'series': [series]}));
   app.get('/v1/<library>/series', (Request r, String library) => json({'series': [series]}));
   app.post('/v1/series/create', (Request r) async {

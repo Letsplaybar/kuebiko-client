@@ -112,6 +112,12 @@ class KuebikoSeries implements Series {
     return follow = SeriesFollow.fromJson(jsonBody(res)['follow']) ?? const SeriesFollow();
   }
 
+  /// Admin (#74): the server loads the details of the series from AniList, MangaBaka and aniSearch again in the
+  /// background and looks a missing id up again.
+  Future<void> refreshMetadata() async {
+    await _httpClient.put(_httpClient.config.generateApiUri('/series/metadata'), data: {'series': _serverId});
+  }
+
   @override
   Future<void> unfollow() async {
     await _httpClient.delete(_httpClient.config.generateApiUri('/series/$_serverId/follow'));
