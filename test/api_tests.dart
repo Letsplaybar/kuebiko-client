@@ -85,6 +85,9 @@ void main() {
     await book.setProgress(Progress(currentPage: 13, maxPage: 150));
     expect(requests.last.url.queryParameters['reading_page'], '13');
 
+    // what fits the book (#48)
+    List<BookSuggestion> fits = await book.suggestions();
+    expect(fits.map((f) => (f.isSeries, f.id, f.name, f.libraryId)), [(true, 10, 'Frieren', 1), (false, 5, 'Kurz', 1)]);
     Map metadata = await book.metadata();
     expect(metadata['name'], 'Frankenstein');
     expect(metadata['series'], isA<Series>());

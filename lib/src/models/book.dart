@@ -15,6 +15,7 @@ import '../interfaces/cache_controller.dart';
 import '../interfaces/library.dart';
 import '../exception/job_failed_exception.dart';
 import 'book_hints.dart';
+import 'book_suggestion.dart';
 import 'book_meta.dart';
 
 class KuebikoBook implements Book {
@@ -206,6 +207,12 @@ class KuebikoBook implements Book {
   }
 
   /// The metadata of the book; `series` is resolved to a Series object (or null).
+  Future<List<BookSuggestion>> suggestions() async {
+    Response res = await _httpClient.get(_httpClient.config.generateApiUri('/suggestions', queryParameters: _ids));
+    List raw = jsonBody(res)['suggestions'] ?? [];
+    return raw.map((entry) => BookSuggestion.fromJson(entry as Map)).toList();
+  }
+
   Future<Map> metadata() async {
     Uri uri = _httpClient.config.generateApiUri('/metadata', queryParameters: _ids);
     Response res = await _httpClient.get(uri);

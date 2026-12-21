@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:kuebiko_client/src/models/download.dart';
 
+import '../models/book_suggestion.dart';
 import '../models/conversion.dart';
 import '../models/progress.dart';
 import '../models/task.dart';
@@ -89,6 +90,9 @@ abstract interface class Book {
 
   /// The metadata of the book as returned by the server; `series` is resolved to a Series.
   Future<Map> metadata();
+
+  /// Titles of the own collection that fit this book (#48), the best first.
+  Future<List<BookSuggestion>> suggestions();
 
   /// Admin: changes metadata and locks; the file is renamed when name, series or number change.
   Future<void> update({

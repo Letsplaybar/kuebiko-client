@@ -285,6 +285,10 @@ Router registerRoutes() {
 
   // library
   app.get('/v1/library', (Request r) => json({'library': [{'id': 1, 'name': 'Books', 'path': 'lib', 'upload': false, 'fetch_details': true, 'adult_content': false}]}));
+  app.get('/v1/suggestions', (Request r) => json({'suggestions': [
+    {'type': 'series', 'id': 10, 'name': 'Frieren', 'library': {'id': 1, 'name': 'Books'}, 'cover': true, 'reason': 'genres'},
+    {'type': 'book', 'id': 5, 'name': 'Kurz', 'library': {'id': 1, 'name': 'Books'}, 'reason': 'genres'},
+  ]}));
   app.get('/v1/library/1/genres', (Request r) => json({
     'genres': [{'name': 'Fantasy', 'key': 'fantasy', 'series': [10], 'books': [3]}],
     'tags': [{'name': 'Elves', 'key': 'elves', 'series': [], 'books': [3]}],
