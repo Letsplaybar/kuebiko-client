@@ -36,13 +36,13 @@ void main() {
   test('config', () {
     Uri uri = config.generateApiUri('/books', queryParameters: {'sort': 'name', 'empty': null});
     expect(uri.path, '/v1/books');
-    expect(uri.queryParameters, {'sort': 'name', 'version': '0.1'});
+    expect(uri.queryParameters, {'sort': 'name', 'version': '0.2.0'});
 
     Uri prefixed = KuebikoConfig(
         appName: 'a', appVersion: Version(1, 0, 0), deviceName: 'd',
         baseUrl: Uri.parse('https://example.org/kuebiko/')
     ).generateApiUri('/status');
-    expect(prefixed.toString(), 'https://example.org/kuebiko/v1/status?version=0.1');
+    expect(prefixed.toString(), 'https://example.org/kuebiko/v1/status?version=0.2.0');
   });
 
   test('device name', () async {
@@ -172,7 +172,7 @@ void main() {
     expect(job.type, JobType.metadataRefresh);
 
     await book.delete();
-    expect(requests.last.url.queryParameters, {'library': '1', 'book': '1', 'version': '0.1'});
+    expect(requests.last.url.queryParameters, {'library': '1', 'book': '1', 'version': '0.2.0'});
   });
 
   test('upload', () async {
@@ -215,7 +215,7 @@ void main() {
     expect(tasks.single.status, JobStatus.waiting);
     // the upload before may still poll its task, so the last request is not always this one
     expect(requests.lastWhere((r) => r.url.path.endsWith('/tasks')).url.queryParameters,
-        {'state': 'all', 'type': 'import', 'limit': '10', 'version': '0.1'});
+        {'state': 'all', 'type': 'import', 'limit': '10', 'version': '0.2.0'});
     expect(() => settings.retryTask(jobId), throwsA(isA<ConflictException>()));
 
     List<Review> reviews = await settings.reviews();
@@ -405,6 +405,34 @@ void main() {
     expect((await client.notifications.list()).notifications.map((n) => n.id), [2]);
     await client.notifications.deleteAll();
     expect((await client.notifications.list()).notifications, isEmpty);
+
+    // linked accounts (#17)
+    AnilistLink link = await client.accountLinks.anilist();
+    expect((link.configured, link.connected, link.name), (true, false, null));
+    expect((await client.accountLinks.connectAnilist()).host, 'anilist.co');
+    link = await client.accountLinks.anilist();
+    expect((link.connected, link.name, link.expired), (true, 'holo-al', false));
+    expect((link.sync, link.pending, link.failed), (true, 2, 0));
+    expect((await client.accountLinks.setAnilistSync(false)).sync, false);
+    expect((await client.accountLinks.disconnectAnilist()).connected, false);
+    MangabakaLink mb = await client.accountLinks.mangabaka();
+    expect((mb.configured, mb.connected, mb.name), (true, false, null));
+    expect((await client.accountLinks.connectMangabaka()).host, 'mangabaka.org');
+    mb = await client.accountLinks.mangabaka();
+    expect((mb.connected, mb.name, mb.personalToken, mb.expired, mb.expiresSoon), (true, 'holo-mb', false, false, false));
+    expect((mb.syncTo, mb.syncFrom, mb.pending, mb.lastSyncResult), (true, true, 1, '2 volumes of 1 series marked as read'));
+    mb = await client.accountLinks.setMangabakaSync(to: false);
+    expect((mb.syncTo, mb.syncFrom), (false, true));
+    expect((await client.accountLinks.disconnectMangabaka()).connected, false);
+    AnisearchLink as = await client.accountLinks.anisearch();
+    expect((as.configured, as.connected, as.name), (true, false, null));
+    expect((await client.accountLinks.connectAnisearch()).host, 'www.anisearch.com');
+    as = await client.accountLinks.anisearch();
+    expect((as.connected, as.name, as.expired), (true, 'holo-as', false));
+    expect((as.syncTo, as.syncFrom, as.pending, as.lastSyncResult), (true, true, 1, '2 volumes of 1 series marked as read'));
+    as = await client.accountLinks.setAnisearchSync(from: false);
+    expect((as.syncTo, as.syncFrom), (true, false));
+    expect((await client.accountLinks.disconnectAnisearch()).connected, false);
     NotificationPreferences prefs = await client.notifications.preferences();
     expect((prefs.email, prefs.mailAvailable), (false, true));
     await client.notifications.setEmail(true);

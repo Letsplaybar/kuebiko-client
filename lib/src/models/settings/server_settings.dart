@@ -13,6 +13,27 @@ class ServerSettings {
   final String? anilistToken;
   final String? googleBooksKey;
 
+  /// The application of this server at AniList (#17): ID and secret (comes back masked) and, if the default does not
+  /// do, the address AniList sends users back to.
+  final String? anilistClientId;
+  final String? anilistClientSecret;
+  final String? anilistRedirectUri;
+
+  /// The address that counts, to enter at AniList. Read only.
+  final String? anilistRedirectUriEffective;
+
+  /// The application of this server at aniSearch (#35), like the one at AniList.
+  final String? anisearchClientId;
+  final String? anisearchClientSecret;
+  final String? anisearchRedirectUri;
+  final String? anisearchRedirectUriEffective;
+
+  /// The application of this server at MangaBaka (#76), of the kind "Web", like the one at aniSearch.
+  final String? mangabakaClientId;
+  final String? mangabakaClientSecret;
+  final String? mangabakaRedirectUri;
+  final String? mangabakaRedirectUriEffective;
+
   /// Optional token for aniSearch (#34), stored encrypted; comes back masked.
   final String? anisearchToken;
 
@@ -41,6 +62,18 @@ class ServerSettings {
     this.smtp,
     this.anilistToken,
     this.googleBooksKey,
+    this.anilistClientId,
+    this.anilistClientSecret,
+    this.anilistRedirectUri,
+    this.anilistRedirectUriEffective,
+    this.anisearchClientId,
+    this.anisearchClientSecret,
+    this.anisearchRedirectUri,
+    this.anisearchRedirectUriEffective,
+    this.mangabakaClientId,
+    this.mangabakaClientSecret,
+    this.mangabakaRedirectUri,
+    this.mangabakaRedirectUriEffective,
     this.anisearchToken,
     this.anisearchTokenInvalid,
     this.providerOrder,
@@ -57,6 +90,18 @@ class ServerSettings {
       smtp: json['smtp'] is Map ? SmtpConfig.fromJson(json['smtp']) : null,
       anilistToken: json['anilist_token'],
       googleBooksKey: json['google_books_key'],
+      anilistClientId: json['anilist_client_id'],
+      anilistClientSecret: json['anilist_client_secret'],
+      anilistRedirectUri: json['anilist_redirect_uri'],
+      anilistRedirectUriEffective: json['anilist_redirect_uri_effective'],
+      anisearchClientId: json['anisearch_client_id'],
+      anisearchClientSecret: json['anisearch_client_secret'],
+      anisearchRedirectUri: json['anisearch_redirect_uri'],
+      anisearchRedirectUriEffective: json['anisearch_redirect_uri_effective'],
+      mangabakaClientId: json['mangabaka_client_id'],
+      mangabakaClientSecret: json['mangabaka_client_secret'],
+      mangabakaRedirectUri: json['mangabaka_redirect_uri'],
+      mangabakaRedirectUriEffective: json['mangabaka_redirect_uri_effective'],
       anisearchToken: json['anisearch_token'],
       anisearchTokenInvalid: json['anisearch_token_invalid'] is bool ? json['anisearch_token_invalid'] : null,
       providerOrder: json['provider_order'] is List
@@ -78,6 +123,15 @@ class ServerSettings {
     'smtp': smtp?.toJson(),
     'anilist_token': anilistToken,
     'google_books_key': googleBooksKey,
+    'anilist_client_id': anilistClientId,
+    'anilist_client_secret': anilistClientSecret,
+    'anilist_redirect_uri': anilistRedirectUri,
+    'anisearch_client_id': anisearchClientId,
+    'anisearch_client_secret': anisearchClientSecret,
+    'anisearch_redirect_uri': anisearchRedirectUri,
+    'mangabaka_client_id': mangabakaClientId,
+    'mangabaka_client_secret': mangabakaClientSecret,
+    'mangabaka_redirect_uri': mangabakaRedirectUri,
     'anisearch_token': anisearchToken,
     'provider_order': providerOrder?.map((provider) => provider.value).toList(),
     'series_sources': seriesSources?.map((source) => source.value).toList(),

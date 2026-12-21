@@ -114,6 +114,10 @@ export 'src/models/task/job_type.dart';
 export 'src/models/task/task.dart';
 export 'src/models/task/task_state.dart';
 
+export 'src/models/user/account_links.dart';
+export 'src/models/user/anilist_link.dart';
+export 'src/models/user/anisearch_link.dart';
+export 'src/models/user/mangabaka_link.dart';
 export 'src/models/user/device.dart' show Device;
 export 'src/models/user/user.dart' show KuebikoUser;
 

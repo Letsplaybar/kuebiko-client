@@ -11,7 +11,7 @@ const String apiKey = '3fa85f64-5717-4562-b3fc-2c963f66afa6';
 const String setupToken = 'setup-token';
 const String jobId = '9b2b8f0e-5d0c-4a59-9a43-3d1b2c7e7f10';
 const String convertId = '1c6f7a52-2d8e-4f0b-8f43-6a1d2e3b4c5d';
-const String apiVersion = '0.1';
+const String apiVersion = '0.2.0';
 
 /// Every request the mock received, for assertions.
 final List<Request> requests = [];
@@ -24,7 +24,7 @@ Future<HttpServer> setupServer(Router app) async {
 
 Response json(Map<String, dynamic> data, [int status = 200]) => Response(
     status,
-    body: jsonEncode({...data, 'code': status, 'version': '0.1'}),
+    body: jsonEncode({...data, 'code': status, 'version': '0.2.0'}),
     headers: {'Content-Type': 'application/json'}
 );
 
@@ -276,7 +276,7 @@ Router registerRoutes() {
     'progress': 100,
     'format': 'pdf',
     'expires_at': '2026-01-08T10:00:00+00:00',
-    'download_url': 'http://127.0.0.1:4040/v1/download?library=1&book=1&format=pdf&version=0.1'
+    'download_url': 'http://127.0.0.1:4040/v1/download?library=1&book=1&format=pdf&version=0.2.0'
   }));
   app.get('/v1/metadata', (Request r) => json({
     'book': {
@@ -386,6 +386,73 @@ Router registerRoutes() {
   app.delete('/v1/notifications', (Request r) {
     notifications.clear();
     return json({'unread': 0});
+  });
+
+  // linked accounts (#17)
+  String? anilistName;
+  bool anilistSync = true;
+  Map<String, dynamic> anilistState() =>
+      {'anilist': {'configured': true, 'connected': anilistName != null, 'name': anilistName, 'expired': false,
+       'sync': anilistSync, 'pending': 2, 'failed': 0}};
+  app.get('/v1/user/anilist', (Request r) => json(anilistState()));
+  app.post('/v1/user/anilist/connect', (Request r) {
+    anilistName = 'holo-al';
+    return json({'url': 'https://anilist.co/api/v2/oauth/authorize?client_id=1&state=x'});
+  });
+  app.put('/v1/user/anilist', (Request r) async {
+    anilistSync = (await body(r))['sync'] ?? anilistSync;
+    return json(anilistState());
+  });
+  app.delete('/v1/user/anilist', (Request r) {
+    anilistName = null;
+    return json(anilistState());
+  });
+
+  String? anisearchName;
+  bool anisearchTo = true;
+  bool anisearchFrom = true;
+  Map<String, dynamic> anisearchState() =>
+      {'anisearch': {'configured': true, 'connected': anisearchName != null, 'name': anisearchName, 'expired': false,
+       'sync_to': anisearchTo, 'sync_from': anisearchFrom, 'last_sync_at': '2026-12-21 10:00:00',
+       'last_sync_result': '2 volumes of 1 series marked as read', 'pending': 1, 'failed': 0}};
+  app.get('/v1/user/anisearch', (Request r) => json(anisearchState()));
+  app.post('/v1/user/anisearch/connect', (Request r) {
+    anisearchName = 'holo-as';
+    return json({'url': 'https://www.anisearch.com/oauth/authorize?client_id=1&state=x'});
+  });
+  app.put('/v1/user/anisearch', (Request r) async {
+    final b = await body(r);
+    anisearchTo = b['sync_to'] ?? anisearchTo;
+    anisearchFrom = b['sync_from'] ?? anisearchFrom;
+    return json(anisearchState());
+  });
+  app.delete('/v1/user/anisearch', (Request r) {
+    anisearchName = null;
+    return json(anisearchState());
+  });
+
+  String? mangabakaName;
+  bool mangabakaTo = true;
+  bool mangabakaFrom = true;
+  Map<String, dynamic> mangabakaState() =>
+      {'mangabaka': {'configured': true, 'connected': mangabakaName != null, 'name': mangabakaName,
+       'personal_token': false, 'expired': false, 'expires_soon': false,
+       'sync_to': mangabakaTo, 'sync_from': mangabakaFrom, 'last_sync_at': '2026-12-21 10:00:00',
+       'last_sync_result': '2 volumes of 1 series marked as read', 'pending': 1, 'failed': 0}};
+  app.get('/v1/user/mangabaka', (Request r) => json(mangabakaState()));
+  app.post('/v1/user/mangabaka/connect', (Request r) {
+    mangabakaName = 'holo-mb';
+    return json({'url': 'https://mangabaka.org/auth/oauth2/authorize?client_id=1&state=x'});
+  });
+  app.put('/v1/user/mangabaka/sync', (Request r) async {
+    final b = await body(r);
+    mangabakaTo = b['sync_to'] ?? mangabakaTo;
+    mangabakaFrom = b['sync_from'] ?? mangabakaFrom;
+    return json(mangabakaState());
+  });
+  app.delete('/v1/user/mangabaka', (Request r) {
+    mangabakaName = null;
+    return json(mangabakaState());
   });
 
   // series

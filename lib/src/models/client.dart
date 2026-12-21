@@ -25,6 +25,7 @@ import 'release/releases.dart';
 import 'auth/passkeys.dart';
 import 'auth/two_factor.dart';
 import 'notification/notifications.dart';
+import 'user/account_links.dart';
 import 'settings/documentation_links.dart';
 import 'settings/server_status.dart';
 import 'settings/settings.dart';
@@ -185,6 +186,9 @@ class KuebikoClient implements Client {
 
   /// Notifications (#19); only Kuebiko servers offer them.
   Notifications get notifications => Notifications(_client);
+
+  /// Accounts of other services the user links (#17); only Kuebiko servers offer them.
+  AccountLinks get accountLinks => AccountLinks(_client);
 
   Future<List<User>> getUsers() => KuebikoUser.getAll(_client, _cacheController);
 
