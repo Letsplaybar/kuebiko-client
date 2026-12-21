@@ -104,7 +104,7 @@ class Releases {
 
 /// A volume of a series that is not on the server (#69), with a search link to the Kobo store.
 class MissingVolume {
-  const MissingVolume({required this.volume, this.title, this.coverUrl, this.source = 'series', this.koboUrl, this.bookwalkerUrl});
+  const MissingVolume({required this.volume, this.title, this.coverUrl, this.source = 'series', this.koboUrl, this.bookwalkerUrl, this.jncUrl});
 
   /// Number, date, ISBN, publisher and whether it is out.
   final ReleaseVolume volume;
@@ -115,8 +115,11 @@ class MissingVolume {
   final String source;
   final String? koboUrl;
 
-  /// Only for English series: the series at BookWalker (by ISBN or name), not the volume itself.
+  /// Only for English series: with an ISBN the volume itself at BookWalker, else a search for the series.
   final String? bookwalkerUrl;
+
+  /// The volume at J-Novel Club, where it is sold, for its English series.
+  final String? jncUrl;
 
   factory MissingVolume.fromJson(Map json) => MissingVolume(
     volume: ReleaseVolume.fromJson(json)!,
@@ -125,5 +128,6 @@ class MissingVolume {
     source: json['source']?.toString() ?? 'series',
     koboUrl: (json['links'] as Map?)?['kobo']?.toString(),
     bookwalkerUrl: (json['links'] as Map?)?['bookwalker']?.toString(),
+    jncUrl: (json['links'] as Map?)?['jnc']?.toString(),
   );
 }

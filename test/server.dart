@@ -300,7 +300,7 @@ Router registerRoutes() {
      'available': true, 'source': 'series', 'links': {'kobo': 'https://www.kobo.com/de/de/search?query=Frankenstein+3'}},
     {'number': 8, 'title': 'Das Ende', 'release_date': '2999-04-00', 'isbn': '9783770000000', 'publisher': 'Egmont',
      'cover_url': 'https://books.example/8.jpg', 'available': false, 'source': 'anisearch',
-     'links': {'kobo': 'https://www.kobo.com/de/de/search?query=Frankenstein+8', 'bookwalker': 'https://bookwalker.com/browse?search=9783770000000'}},
+     'links': {'kobo': 'https://www.kobo.com/de/de/search?query=Frankenstein+8', 'bookwalker': 'https://bookwalker.com/by/isbn/9783770000000', 'jnc': 'https://j-novel.club/series/frankenstein#volume-8'}},
   ]}));
   app.get('/v1/series/<id>/releases', (Request r, String id) => json({'releases': id == '1' ? releases : []}));
 
