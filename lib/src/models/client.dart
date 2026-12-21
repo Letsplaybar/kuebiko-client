@@ -17,6 +17,7 @@ import 'book.dart';
 import 'library.dart';
 import 'series.dart';
 import 'device.dart';
+import 'follow.dart';
 import 'settings.dart';
 import 'task.dart';
 import 'user.dart';
@@ -159,6 +160,9 @@ class KuebikoClient implements Client {
   Settings getSettings() => _settings;
 
   Future<User> currentUser() => KuebikoUser.currentUser(_client, _cacheController);
+
+  /// Following series (#31); only Kuebiko servers offer it.
+  Follows get follows => Follows(_client);
 
   Future<List<User>> getUsers() => KuebikoUser.getAll(_client, _cacheController);
 

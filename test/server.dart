@@ -93,7 +93,8 @@ const Map<String, dynamic> series = {
   'age_rating': '12',
   'type': 'Light Novel',
   'locked': ['name', 'number_of_volume'],
-  'cover': true
+  'cover': true,
+  'follow': {'new_volumes': true, 'releases': false},
 };
 
 const List<Map<String, dynamic>> bookList = [
@@ -261,6 +262,23 @@ Router registerRoutes() {
       json({'reading_page': 12, 'max_page': 150}));
   app.put('/v1/<library>/<book>/progress', (Request r, String library, String book) =>
       isInt(r.url.queryParameters['reading_page']) ? json({}) : error(422, 'reading_page: must be an integer'));
+
+  // following (#31)
+  var followOnRead = true;
+  app.put('/v1/series/<id>/follow', (Request r, String id) async {
+    Map b = await body(r);
+    return json({'follow': {'new_volumes': b['new_volumes'] ?? true, 'releases': b['releases'] ?? true}});
+  });
+  app.delete('/v1/series/<id>/follow', (Request r, String id) => json({'follow': null}));
+  app.get('/v1/follows', (Request r) => json({'follows': [
+    {'series': {'id': 1, 'name': 'Frankenstein', 'library': {'id': 1, 'name': 'Books'}, 'cover': true},
+     'follow': {'new_volumes': true, 'releases': false}},
+  ]}));
+  app.get('/v1/user/preferences', (Request r) => json({'preferences': {'follow_on_read': followOnRead}}));
+  app.put('/v1/user/preferences', (Request r) async {
+    followOnRead = (await body(r))['follow_on_read'] == true;
+    return json({'preferences': {'follow_on_read': followOnRead}});
+  });
 
   // series
   app.get('/v1/series', (Request r) => json({'series': [series]}));

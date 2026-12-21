@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import '../json.dart';
+import 'follow.dart';
 import '../kuebiko_http_client.dart';
 
 /// The head of a series page (#26): data from AniList, MangaBaka (#50) and aniSearch (#34), if the server has it.
@@ -17,7 +18,11 @@ class SeriesDetails {
     required this.staff,
     required this.characters,
     this.sourceOrder = const ['anilist', 'anisearch', 'mangabaka'],
+    this.follow,
   });
+
+  /// Whether and what for the user follows the series (#31); null when not.
+  final SeriesFollow? follow;
 
   /// The sources that are on, in their order (#64); a source that is off has no info here.
   final List<String> sourceOrder;
@@ -51,6 +56,7 @@ class SeriesDetails {
     ];
     final anilist = json['anilist'], mangabaka = json['mangabaka'], anisearch = json['anisearch'];
     return SeriesDetails(
+      follow: SeriesFollow.fromJson(json['follow']),
       volumes: toInt(json['volumes']) ?? 0,
       libraryName: (json['library'] as Map?)?['name']?.toString(),
       anilist: anilist is Map ? AniListInfo.fromJson(anilist) : null,

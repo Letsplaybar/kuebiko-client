@@ -330,6 +330,20 @@ void main() {
     expect(single.genres, ['Horror']);
     expect(single.locked, ['name', 'number_of_volume']);
 
+    // following (#31)
+    expect(single.follow, const SeriesFollow(releases: false));
+    expect(await single.setFollow(releases: true), const SeriesFollow());
+    expect(bodies.last, {'releases': true});
+    expect(single.follow, const SeriesFollow());
+    await single.unfollow();
+    expect(single.follow, isNull);
+    List<FollowedSeries> followed = await client.follows.list();
+    expect(followed.map((f) => (f.seriesId, f.name, f.libraryId, f.libraryName, f.hasCover)), [(1, 'Frankenstein', 1, 'Books', true)]);
+    expect(followed.single.follow, const SeriesFollow(releases: false));
+    expect(await client.follows.followOnRead(), true);
+    await client.follows.setFollowOnRead(false);
+    expect(await client.follows.followOnRead(), false);
+
     single.unlockNumberOfVolumes();
     single.publisher = 'Lackington';
     await single.update();

@@ -8,6 +8,7 @@ import '../interfaces/series.dart';
 import '../json.dart';
 import '../kuebiko_http_client.dart';
 import 'book.dart';
+import 'follow.dart';
 import 'series_details.dart';
 
 class KuebikoSeries implements Series {
@@ -89,12 +90,33 @@ class KuebikoSeries implements Series {
       (stringList(json['locked']) ?? []).map((field) => field == 'number_of_volumes' ? _fieldNumberOfVolumes : field).toList(),
       cacheController,
       httpClient
-  )..hasCover = json['cover'] == true;
+  )
+    ..hasCover = json['cover'] == true
+    ..follow = SeriesFollow.fromJson(json['follow']);
 
   int get _serverId => toInt(_id)!;
 
   @override
   bool hasCover = false;
+
+  @override
+  SeriesFollow? follow;
+
+  @override
+  Future<SeriesFollow> setFollow({bool? newVolumes, bool? releases}) async {
+    Uri uri = _httpClient.config.generateApiUri('/series/$_serverId/follow');
+    Response res = await _httpClient.put(uri, data: {
+      if (newVolumes != null) 'new_volumes': newVolumes,
+      if (releases != null) 'releases': releases,
+    });
+    return follow = SeriesFollow.fromJson(jsonBody(res)['follow']) ?? const SeriesFollow();
+  }
+
+  @override
+  Future<void> unfollow() async {
+    await _httpClient.delete(_httpClient.config.generateApiUri('/series/$_serverId/follow'));
+    follow = null;
+  }
 
   @override
   Future<SeriesSuggestions?> suggestions() async {
@@ -117,7 +139,10 @@ class KuebikoSeries implements Series {
   Future<SeriesDetails?> details() async {
     Uri uri = _httpClient.config.generateApiUri('/series/$_serverId');
     Response res = await _httpClient.get(uri);
-    return SeriesDetails.fromJson(jsonBody(res)['series'] as Map, _httpClient);
+    final details = SeriesDetails.fromJson(jsonBody(res)['series'] as Map, _httpClient);
+    // reading may have followed the series since the list was loaded (#31)
+    follow = details.follow;
+    return details;
   }
 
   @override

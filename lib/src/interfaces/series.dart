@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import '../interfaces/book.dart';
+import '../models/follow.dart';
 import '../models/series_details.dart';
 
 abstract interface class Series {
@@ -89,6 +90,15 @@ abstract interface class Series {
   /// Reviews from AniList, the most helpful first (#28): only the summary, the whole text is behind
   /// [SeriesReview.url]. Null where not offered.
   Future<SeriesReviews?> reviews({int page = 1, int perPage = 10});
+
+  /// Whether and what for the user follows this series (#31); null when not.
+  SeriesFollow? get follow;
+
+  /// Follows the series; following again changes what to hear about. Both are on for a new follow.
+  Future<SeriesFollow> setFollow({bool? newVolumes, bool? releases});
+
+  /// Stops following; reading the series does not follow it again.
+  Future<void> unfollow();
 
   Series unlockName();
 
