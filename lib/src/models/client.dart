@@ -4,6 +4,9 @@ import 'package:dio/dio.dart';
 
 import '../caches/cache_controller.dart';
 import '../exception/server_maintenance_exception.dart';
+import 'book/book_sorting.dart';
+import 'book/sorting_direction.dart';
+import 'book/book_type.dart';
 import '../interfaces/book.dart';
 import '../interfaces/cache_controller.dart';
 import '../interfaces/client.dart';
@@ -13,18 +16,20 @@ import '../interfaces/user.dart';
 import '../json.dart';
 import '../kuebiko_config.dart';
 import '../kuebiko_http_client.dart';
-import 'book.dart';
-import 'library.dart';
-import 'series.dart';
-import 'device.dart';
-import 'follow.dart';
-import 'release.dart';
-import 'passkeys.dart';
-import 'two_factor.dart';
-import 'notification.dart';
-import 'settings.dart';
-import 'task.dart';
-import 'user.dart';
+import 'book/book.dart';
+import 'library/library.dart';
+import 'series/series.dart';
+import 'user/device.dart';
+import 'follow/follows.dart';
+import 'release/releases.dart';
+import 'auth/passkeys.dart';
+import 'auth/two_factor.dart';
+import 'notification/notifications.dart';
+import 'settings/documentation_links.dart';
+import 'settings/server_status.dart';
+import 'settings/settings.dart';
+import 'task/task.dart';
+import 'user/user.dart';
 
 class KuebikoClient implements Client {
 

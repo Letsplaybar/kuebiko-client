@@ -1,0 +1,5 @@
+
+enum SortingDirection {
+  asc,
+  desc
+}

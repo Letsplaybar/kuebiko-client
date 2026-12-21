@@ -1,8 +1,8 @@
 import 'package:kuebiko_client/src/exception/file_not_found_exception.dart';
 import 'package:kuebiko_client/src/interfaces/library_cache.dart';
 import 'package:kuebiko_client/src/kuebiko_http_client.dart';
-import 'package:kuebiko_client/src/models/library.dart';
 
+import '../models/library/library.dart';
 import '../interfaces/cache_controller.dart';
 import '../interfaces/library.dart';
 

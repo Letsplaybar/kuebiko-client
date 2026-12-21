@@ -1,0 +1,5 @@
+
+enum ReviewAction {
+  retry,
+  reject
+}

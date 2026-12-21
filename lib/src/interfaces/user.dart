@@ -1,4 +1,4 @@
-import '../interfaces/book.dart';
+import 'book.dart';
 
 abstract interface class User {
   static const String roleAdmin = 'Admin';

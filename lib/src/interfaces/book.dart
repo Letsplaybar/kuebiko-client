@@ -1,64 +1,12 @@
 import 'dart:typed_data';
 
-import 'package:kuebiko_client/src/models/download.dart';
-
-import '../models/book_suggestion.dart';
-import '../models/conversion.dart';
-import '../models/progress.dart';
-import '../models/task.dart';
-
-enum BookSorting {
-  name,
-  upload,
-  published,
-  author,
-  number
-}
-
-enum SortingDirection {
-  asc,
-  desc
-}
-
-/// Formats a book can be downloaded or converted to.
-enum Formats {
-  epub,
-  @Deprecated('Not supported by the server anymore, use cbz')
-  ebz,
-  pdf,
-  @Deprecated('Not supported by the server anymore')
-  azw3,
-  cbz
-}
-
-enum BookType {
-  lightNovel('Light Novel'),
-  manga('Manga'),
-  comic('Comic'),
-  other('Other');
-
-  final String value;
-
-  const BookType(this.value);
-
-  static BookType? fromValue(dynamic value) {
-    for (BookType type in BookType.values) {
-      if (type.value == value) {
-        return type;
-      }
-    }
-    return null;
-  }
-}
-
-/// Which file to keep if an uploaded book is already present.
-enum AutoMerge {
-  ignore,
-  newer,
-  older,
-  replace,
-  both
-}
+import '../models/book/download.dart';
+import '../models/book/book_suggestion.dart';
+import '../models/book/conversion.dart';
+import '../models/book/progress.dart';
+import '../models/task/task.dart';
+import '../models/book/formats.dart';
+import '../models/book/book_type.dart';
 
 abstract interface class Book {
   final int id;

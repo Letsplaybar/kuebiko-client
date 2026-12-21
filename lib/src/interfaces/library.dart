@@ -1,11 +1,14 @@
-import 'package:kuebiko_client/src/models/upload.dart';
-
-import '../interfaces/book.dart';
-import '../models/book_meta.dart';
-import '../models/book_hints.dart';
-import '../models/library_author.dart';
-import '../models/library_terms.dart';
-import '../models/task.dart';
+import '../models/book/upload.dart';
+import '../models/book/book_sorting.dart';
+import '../models/book/sorting_direction.dart';
+import '../models/book/auto_merge.dart';
+import 'book.dart';
+import '../models/book/book_meta.dart';
+import '../models/book/book_hints.dart';
+import '../models/library/library_author.dart';
+import '../models/library/author_work.dart';
+import '../models/library/library_terms.dart';
+import '../models/task/task.dart';
 import 'series.dart';
 
 abstract interface class Library {

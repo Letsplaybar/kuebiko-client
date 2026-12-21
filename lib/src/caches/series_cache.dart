@@ -4,7 +4,7 @@ import 'package:kuebiko_client/src/kuebiko_http_client.dart';
 import '../interfaces/cache_controller.dart';
 import '../interfaces/series.dart';
 import '../interfaces/series_cache.dart';
-import '../models/series.dart';
+import '../models/series/series.dart';
 
 class KuebikoSeriesCache implements SeriesCache {
 

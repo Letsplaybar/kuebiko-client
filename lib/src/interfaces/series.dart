@@ -1,8 +1,15 @@
 import 'dart:typed_data';
 
-import '../interfaces/book.dart';
-import '../models/follow.dart';
-import '../models/series_details.dart';
+import '../models/book/book_sorting.dart';
+import '../models/book/sorting_direction.dart';
+import '../models/book/book_type.dart';
+import 'book.dart';
+import '../models/follow/series_follow.dart';
+import '../models/series/series_details.dart';
+import '../models/series/series_source_ids.dart';
+import '../models/series/series_suggestions.dart';
+import '../models/series/series_reviews.dart';
+import '../models/series/series_review.dart';
 
 abstract interface class Series {
 

@@ -12,8 +12,9 @@ import 'package:kuebiko_client/src/exception/server_upgrade_needed_exception.dar
 import 'package:kuebiko_client/src/exception/two_factor_exception.dart';
 import 'package:kuebiko_client/src/exception/validation_exception.dart';
 import 'package:kuebiko_client/src/kuebiko_config.dart';
-import 'package:kuebiko_client/src/models/download.dart';
 import 'package:version/version.dart';
+
+import 'models/book/download.dart';
 
 class KuebikoHttpClient {
   /// Browsers refuse to set the User-Agent.
