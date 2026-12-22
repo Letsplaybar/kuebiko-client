@@ -21,7 +21,7 @@ class KuebikoConfig {
     required this.baseUrl,
     required this.deviceName,
     this.apiKey,
-    this.apiVersion = '0.2.4',
+    this.apiVersion = '0.2.5',
     String? userAgent
   }) : _userAgent = userAgent;
 

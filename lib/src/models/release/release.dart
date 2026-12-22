@@ -12,6 +12,7 @@ class Release {
     this.title,
     required this.volume,
     this.onServer = false,
+    this.bookId,
     this.shop,
   });
 
@@ -24,6 +25,9 @@ class Release {
 
   /// The volume is on this server already.
   final bool onServer;
+
+  /// The book of the volume on this server, for its cover (#79).
+  final int? bookId;
 
   /// Cover, price and shops as for a volume not on the server (#77); null from a server before 0.2.4.
   final MissingVolume? shop;
@@ -41,6 +45,7 @@ class Release {
       title: json['title']?.toString(),
       volume: ReleaseVolume.fromJson(json)!,
       onServer: json['on_server'] == true,
+      bookId: toInt(json['book_id']),
       shop: json.containsKey('links') ? MissingVolume.fromJson(json) : null,
     );
   }
